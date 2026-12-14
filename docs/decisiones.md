@@ -79,6 +79,23 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
   - `hr_policies.md` `1233f348…f78ee`
   - `it_manual.md` `65f92df2…bf2777`
 
+## 2026-12-14 · Fase 0: dependencias
+
+- venv con Python 3.13.15.
+  - `requirements.txt` con versiones fijas: las del PI_1 para lo reutilizado, más `voyageai==0.6.1`.
+  - Cada fase agrega lo suyo: `chromadb` entra en la fase 1.
+- **Se usa el SDK `voyageai` y no HTTP directo**, aunque trae dependencias pesadas (`tokenizers`, `langchain-text-splitters`; el venv pesa unos 237 MB). Motivo: `count_tokens()` usa el **tokenizer de voyage-4**, y así los chunks se pueden medir en los tokens del modelo que los embeddea (L2, "Medir en tokens, no en palabras"). Si en la fase 1 se elige este tokenizer, `tiktoken` deja de hacer falta.
+- **Medición real del corpus** con el tokenizer de voyage-4:
+
+| Documento | Tokens | Tokens por sección `##` (mín. y máx.) |
+|---|---|---|
+| `finance_processes.md` | 731 | 77–144 |
+| `hr_policies.md` | 752 | 77–161 |
+| `it_manual.md` | 708 | 95–139 |
+| **Total** | **2.191** | 77–161 |
+
+- Coincide con la estimación del plan (unos 2.200 tokens, de 75 a 155 por sección).
+
 ## Pendientes de decisión
 
 - Ninguno abierto.
