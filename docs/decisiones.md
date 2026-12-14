@@ -274,9 +274,42 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
 - **Observación sin acción (por ahora):** con 0 chunks recuperados, el pipeline igual llama al LLM, que se abstiene. Se podría responder la abstención sin llamar al modelo, pero solo pasa en `bm25`, que no es el modo por defecto. Se revisa si `bm25` queda como modo de uso.
 - **Filtros por metadatos (L3):** **no se filtra por documento.** Las preguntas que cruzan documentos (robo de notebook IT ↔ Finance, crédito de capacitación HR ↔ Finance) se romperían con un filtro por `source`.
 
+## 2026-12-14 · Fase 4: golden dataset (`evals/dataset.jsonl`)
+
+- **Composición (L5 › Qué tiene que cubrir), 36 preguntas:**
+
+  | Tipo | Cantidad | Ejemplo |
+  |---|---|---|
+  | simple (control) | 8 | "¿Qué día se pagan los sueldos?" |
+  | parafrasis | 7 | "Me afanaron la compu en la calle…" |
+  | termino_exacto | 5 | `ExpenseHub`, `#people-avisos`, `CISO`, `USD 3500`, `#nubbix-family` |
+  | cruza_documentos | 5 | crédito de capacitación (HR ↔ Finance), robo de notebook en viaje (IT ↔ Finance), bono de cumpleaños contra bono por desempeño, portal de People |
+  | hard_negative | 5 | casamiento (compite con las otras licencias), "día 27" (compite con Haberes), curso de USD 800 |
+  | fuera_de_base | 6 | con vocabulario del corpus: almuerzo en la oficina (el tope de $25,000 es de viajes), bono por 10 años (los aniversarios no tienen bono), licencia por mudanza |
+
+  - Entran las **4 reglas que `fijo` parte** (sueldos, crédito de capacitación, estipendio y accesos) y los casos que fallaron o compitieron en las fases 2 y 3.
+- **Formato:** los campos de L5, más `revision` y los chunks derivados.
+  - **`evidencia`** es una lista de **piezas**, todas necesarias, y cada pieza es una lista de **alternativas** textuales. La evidencia es **el texto mínimo** que hace falta, no la línea entera.
+  - Las claves son el **`strategy_id`** (`fijo-100-25`, `seccion-350`), no el nombre corto: si mañana se indexa `fijo-200-50`, el dataset no se confunde.
+- **`evals/label_chunks.py`** (sin APIs; lee el índice real de Chroma):
+  - **Verifica:**
+    - cada alternativa existe en el corpus (texto normalizado: NFC y espacios colapsados);
+    - **cada hecho clave está dentro de la evidencia**: si no, el chequeo determinista mediría un dato que el retrieval no puede traer;
+    - campos, tipos e ids, y que lo fuera de base no lleve evidencia.
+  - **Deriva por estrategia:**
+    - `chunks_esperados` (la unión, lo que pide la consigna);
+    - `chunks_por_pieza` (para el recall por pieza en la fase 5);
+    - `piezas_partidas`.
+  - Sin `--write` es un **chequeo**: sale con 1 si los chunks guardados no coinciden con los derivados (por ejemplo, después de re-indexar).
+  - Probado con 4 errores puestos a propósito (evidencia inexistente, hecho sin respaldo, fuera de base con evidencia, id repetido): los detecta todos.
+- **Hallazgo:** **0 de 39 piezas quedan partidas en `fijo`.** El diagnóstico de la fase 1 contó 4 de 59 **líneas** partidas, pero la evidencia es la frase mínima, y el overlap de 25 tokens alcanza para que esa frase entre entera en algún chunk. Solo 2 piezas quedan cubiertas por 2 chunks de `fijo`, y cualquiera de los dos sirve. Consecuencia para la fase 5: **la diferencia entre estrategias no va a venir de reglas partidas**, sino de cuánto ruido trae cada chunk (precision) y de que los chunks de `fijo` mezclan secciones.
+- **Autocrítica durante el armado:** algunas referencias agregaban datos que no estaban en la evidencia ("con ticket en la mesa de ayuda", "por transferencia bancaria"). Se recortaron: la referencia es "lo mínimo que una buena respuesta dice" (L5), y un dato extra haría fallar la correctitud de una respuesta que en realidad está bien.
+- **Uso de IA (guía y L5 › Cómo se construye):** Claude propuso las preguntas, la evidencia y las referencias a partir del corpus, durante esta sesión de desarrollo. **Cada pregunta la revisa el usuario contra el corpus** (`revision: "pendiente" → "ok"`) antes de usar el dataset para decidir algo. El runner de la fase 5 avisa si hay preguntas pendientes. El README documenta el proceso.
+- **Resolución (L5 › Tamaño):** con 30 preguntas con respuesta, **una pregunta mueve el recall 3,3 puntos**. Una diferencia de una o dos preguntas entre configuraciones es ruido.
+
 ## Pendientes de decisión
 
-- Ninguno abierto.
+- **Revisión del golden por parte del usuario** (36 preguntas, planilla en `pruebas/revision_golden.md`).
 
 ## 2026-12-14 · Acceso a Voyage verificado
 
