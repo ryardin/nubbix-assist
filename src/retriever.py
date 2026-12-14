@@ -1,15 +1,20 @@
 """Retrieval: de la pregunta a los chunks más relevantes de una estrategia.
 
-Fase 2: solo búsqueda vectorial. La fase 3 agrega BM25 y la fusión RRF (modos bm25 e hybrid),
-detrás de la misma función.
+Tres modos (L3 › Búsqueda híbrida):
+- vector: coseno en Chroma sobre el embedding de la pregunta (paráfrasis).
+- bm25:   BM25 en memoria sobre los mismos chunks (términos exactos y raros). No llama a Voyage.
+- hybrid: los dos rankings de CANDIDATES_N candidatos, fusionados por posición con RRF (k = RRF_K).
+
+En todos los modos, `Resultado.similitud` es el puntaje del modo: coseno, BM25 o RRF. Solo ordena;
+los tres viven en escalas distintas y no se comparan entre modos.
 """
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from src import config, embeddings, vector_store
+from src import config, embeddings, lexical, vector_store
 
-MODES = ("vector",)   # La fase 3 agrega "bm25" y "hybrid"
+MODES = config.MODES
 
 
 @dataclass
@@ -21,16 +26,30 @@ class Recuperacion:
     mode: str
     top_k: int
     embedding_model: str
-    embedding_tokens: int                  # Tokens del embedding de la pregunta (costo)
-    latency_s: float                       # Embedding de la pregunta + búsqueda
+    embedding_tokens: int                  # Tokens del embedding de la pregunta (0 en modo bm25)
+    latency_s: float                       # Embedding de la pregunta + búsqueda (+ fusión)
 
 
-def recuperar(pregunta: str, strategy: str = config.DEFAULT_STRATEGY, mode: str = "vector",
+def _vectorial(coleccion, pregunta: str, n: int, usar_cache: bool):
+    embeddear = embeddings.embeddear_con_cache if usar_cache else embeddings.embeddear
+    consulta = embeddear([pregunta], config.EMBEDDING["input_type_query"])
+    return vector_store.buscar(coleccion, consulta.vectores[0], n), consulta
+
+
+def _lexica(chunks: list[vector_store.Resultado], pregunta: str, n: int) -> list[vector_store.Resultado]:
+    """BM25 armado en el momento sobre todos los chunks de la colección (18 a 30: milisegundos)."""
+    por_id = {c.id: c for c in chunks}
+    indice = lexical.BM25([(c.id, c.texto) for c in chunks])
+    return [replace(por_id[i], similitud=round(p, 6)) for i, p in indice.buscar(pregunta, n)]
+
+
+def recuperar(pregunta: str, strategy: str = config.DEFAULT_STRATEGY, mode: str = config.DEFAULT_MODE,
               top_k: int = config.TOP_K, usar_cache: bool = False) -> Recuperacion:
-    """Los `top_k` chunks más relevantes para la pregunta, en la estrategia indicada.
+    """Los `top_k` chunks más relevantes para la pregunta, en la estrategia y el modo indicados.
 
     `strategy`: "fijo" | "seccion" (config.STRATEGIES). Abre el índice verificando que se haya
     construido con el mismo modelo de embeddings (vector_store.abrir).
+    `mode`: "vector" | "bm25" | "hybrid".
     `usar_cache`: solo evals y pruebas. La CLI nunca lo activa (amenaza D, src/embeddings.py).
     """
     if strategy not in config.STRATEGIES:
@@ -43,15 +62,28 @@ def recuperar(pregunta: str, strategy: str = config.DEFAULT_STRATEGY, mode: str 
     inicio = time.perf_counter()
     strategy_id = config.STRATEGIES[strategy]
     coleccion = vector_store.abrir(strategy_id)
-    embeddear = embeddings.embeddear_con_cache if usar_cache else embeddings.embeddear
-    consulta = embeddear([pregunta], config.EMBEDDING["input_type_query"])
-    chunks = vector_store.buscar(coleccion, consulta.vectores[0], top_k)
+    modelo, tokens = config.EMBEDDING["model"], 0
+
+    if mode == "vector":
+        chunks, consulta = _vectorial(coleccion, pregunta, top_k, usar_cache)
+        modelo, tokens = consulta.model, consulta.tokens
+    elif mode == "bm25":
+        chunks = _lexica(vector_store.todos(coleccion), pregunta, top_k)
+    else:
+        n = max(config.CANDIDATES_N, top_k)
+        vectoriales, consulta = _vectorial(coleccion, pregunta, n, usar_cache)
+        modelo, tokens = consulta.model, consulta.tokens
+        lexicos = _lexica(vector_store.todos(coleccion), pregunta, n)
+        por_id = {c.id: c for c in vectoriales + lexicos}
+        fusion = lexical.fusion_rrf([[c.id for c in vectoriales], [c.id for c in lexicos]], k=config.RRF_K)
+        chunks = [replace(por_id[i], similitud=round(p, 6)) for i, p in fusion[:top_k]]
+
     return Recuperacion(
         chunks=chunks,
         strategy_id=strategy_id,
         mode=mode,
         top_k=top_k,
-        embedding_model=consulta.model,
-        embedding_tokens=consulta.tokens,
+        embedding_model=modelo,
+        embedding_tokens=tokens,
         latency_s=round(time.perf_counter() - inicio, 3),
     )

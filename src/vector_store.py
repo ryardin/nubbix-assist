@@ -30,12 +30,12 @@ class IndiceError(Exception):
 
 @dataclass
 class Resultado:
-    """Un chunk recuperado por la búsqueda vectorial."""
+    """Un chunk recuperado. `similitud` es el puntaje del modo de búsqueda (src/retriever.py)."""
 
     id: str
     texto: str
     metadatos: dict
-    similitud: float     # Coseno: 1 - distancia. ORDENA, no es una probabilidad (L1)
+    similitud: float     # vector: coseno (1 - distancia); bm25/hybrid: su puntaje. ORDENA, no es probabilidad (L1)
 
 
 def nombre_coleccion(strategy_id: str) -> str:

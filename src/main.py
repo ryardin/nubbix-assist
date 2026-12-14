@@ -72,7 +72,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("question", nargs="?", help="La pregunta. Si se omite, se lee de la entrada estándar.")
     parser.add_argument("--strategy", choices=list(config.STRATEGIES), default=config.DEFAULT_STRATEGY,
                         help=f"Índice a consultar (por defecto {config.DEFAULT_STRATEGY}).")
-    parser.add_argument("--mode", choices=list(MODES), default="vector", help="Tipo de búsqueda.")
+    parser.add_argument("--mode", choices=list(MODES), default=config.DEFAULT_MODE,
+                        help=f"Tipo de búsqueda (por defecto {config.DEFAULT_MODE}).")
     parser.add_argument("--top-k", type=int, default=config.TOP_K,
                         help=f"Chunks que recibe el modelo (por defecto {config.TOP_K}).")
     parser.add_argument("--provider", choices=list(config.PROVIDERS),

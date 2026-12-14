@@ -87,6 +87,9 @@ DEFAULT_STRATEGY = "seccion"
 TOP_K = 5             # Chunks que recibe el LLM
 CANDIDATES_N = 20     # Candidatos que aporta cada buscador (vectorial y BM25) antes de fusionar
 RRF_K = 60            # Constante de Reciprocal Rank Fusion (valor estándar, L3)
+MODES = ("vector", "bm25", "hybrid")
+# PROVISORIO: la híbrida se adopta (o no) con los evals de retrieval (fase 5).
+DEFAULT_MODE = "vector"
 
 
 # --------------------------------------------------------------------------- #

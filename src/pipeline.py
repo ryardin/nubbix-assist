@@ -192,7 +192,7 @@ def _retrieve(question: str, strategy: str, mode: str, top_k: int, d_input, usar
 # --------------------------------------------------------------------------- #
 # Orquestación
 # --------------------------------------------------------------------------- #
-def run(question: str, strategy: str = config.DEFAULT_STRATEGY, mode: str = "vector", top_k: int = config.TOP_K,
+def run(question: str, strategy: str = config.DEFAULT_STRATEGY, mode: str = config.DEFAULT_MODE, top_k: int = config.TOP_K,
         version: str = DEFAULT_VERSION, providers: list[str] | None = None, guard=None,
         usar_cache: bool = False) -> RAGResult:
     """Responde una pregunta con citas válidas, o lanza un error tipado.
