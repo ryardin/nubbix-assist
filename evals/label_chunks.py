@@ -118,19 +118,11 @@ def etiquetar(pregunta: dict, chunks: list[vector_store.Resultado], docs: dict[s
     return por_pieza, partidas
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--write", action="store_true", help="Escribe los chunks derivados en el dataset.")
-    parser.add_argument("--dataset", type=Path, default=DATASET)
-    args = parser.parse_args()
+def derivar(preguntas: list[dict], docs: dict[str, str]) -> tuple[list[str], dict]:
+    """Deriva las etiquetas de cada pregunta (las actualiza en el lugar) desde el índice actual.
 
-    preguntas = cargar(args.dataset)
-    docs = {d.source: d.texto for d in cargar_corpus()}
-    errores = validar_forma(preguntas, {s: normalizar(t) for s, t in docs.items()})
-    if errores:
-        print("Errores en el dataset:", *errores, sep="\n  - ")
-        return 1
-
+    Devuelve (ids cuyas etiquetas guardadas no coincidían, reporte por strategy_id).
+    """
     distintos, reporte = [], {}
     chunks_por_estrategia = {sid: vector_store.todos(vector_store.abrir(sid)) for sid in config.STRATEGIES.values()}
     for p in preguntas:
@@ -147,6 +139,24 @@ def main() -> int:
         if any(p.get(k) != v for k, v in derivado.items()):
             distintos.append(p["id"])
         p.update(derivado)
+
+    return distintos, reporte
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--write", action="store_true", help="Escribe los chunks derivados en el dataset.")
+    parser.add_argument("--dataset", type=Path, default=DATASET)
+    args = parser.parse_args()
+
+    preguntas = cargar(args.dataset)
+    docs = {d.source: d.texto for d in cargar_corpus()}
+    errores = validar_forma(preguntas, {s: normalizar(t) for s, t in docs.items()})
+    if errores:
+        print("Errores en el dataset:", *errores, sep="\n  - ")
+        return 1
+
+    distintos, reporte = derivar(preguntas, docs)
 
     print(f"Dataset: {len(preguntas)} preguntas · "
           + " · ".join(f"{t} {sum(p['tipo'] == t for p in preguntas)}" for t in sorted(TIPOS)))
