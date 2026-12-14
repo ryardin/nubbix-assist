@@ -228,6 +228,52 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
   - 503 de Gemini → reintento con backoff y la consulta sale bien.
 - **Logs:** se silencian `httpx2` (la copia de httpx del SDK de Gemini) y `google_genai`, que llenaban `-v` con cada request.
 
+## 2026-12-14 · Fase 3: búsqueda híbrida — diseño e hipótesis (escrito antes de medir)
+
+- **Diseño (L3 › Búsqueda híbrida):**
+  - **BM25 propio** (`src/lexical.py`) con la fórmula de L3, `k1 = 1,5` y `b = 0,75`. Se arma en memoria sobre los mismos chunks de la colección (`vector_store.todos`): con 18 a 30 chunks se construye en milisegundos y no hace falta persistirlo. Es la opción "BM25 en la aplicación y fusión en el código" de L3 › Híbrida nativa.
+  - **Tokenización:** minúsculas, sin tildes, se parte en todo lo que no sea letra o dígito, y se sacan las stopwords del español. **Sin stemming**: "reintegro" y "reintegros" son términos distintos (limitación documentada). Los números se conservan ("2000", "27"); `#it-ops` queda como "it" + "ops". La lista de stopwords no incluye letras sueltas con significado en el corpus.
+  - **`|d|`** es el largo del chunk en términos BM25, no en tokens de Voyage: así el largo y las frecuencias se cuentan con la misma tokenización.
+  - **RRF con `k = 60`** sobre los dos rankings de `N = 20` candidatos (con 18 chunks en `seccion`, es el corpus entero), y se toman los `top_k` primeros.
+  - **Modos:** `vector | bm25 | hybrid` en `retriever.recuperar` y en `--mode` de la CLI. El modo `bm25` no llama a Voyage (cero costo de embedding).
+- **Hipótesis:**
+  1. Con un corpus tan chico (top-5 de 18 chunks es el 28 % del corpus), **la vectorial ya trae casi todo**: la diferencia entre modos va a ser chica en recall@5 y se va a ver más en la **posición** del chunk correcto.
+  2. **BM25 gana en términos exactos y raros:** `ExpenseHub`, `#it-ops`, `CISO`, `USD 2000`. Esperamos el chunk correcto en el puesto 1 con BM25 y algo más abajo con la vectorial.
+  3. **BM25 pierde en paráfrasis** sin palabras compartidas ("me afanaron la compu", "¿cuándo cobro el sueldo?").
+  4. **La híbrida no pierde** ningún chunk esperado del top-5 respecto de la vectorial en el set de casos.
+- **Criterio:**
+  - **Set de casos:** 12 preguntas a mano, cada una con su **sección esperada** (documento + sección). Así el mismo set sirve para `fijo` y `seccion`: un chunk es relevante si su metadato `sections` incluye la sección esperada.
+  - **Métricas:** acierto@5 y posición del primer chunk relevante, por modo y estrategia.
+  - **Regla:** si la híbrida no baja el acierto@5 de la vectorial, queda **candidata**. **La adopción final y el modo por defecto se deciden en la fase 5** con el golden dataset (recall@5 y MRR). Hasta entonces, el modo por defecto de la CLI sigue siendo `vector`.
+  - Es un set chico para ver el comportamiento, no para decidir: 12 preguntas no alcanzan para una conclusión estadística.
+
+## 2026-12-14 · Fase 3: búsqueda híbrida — resultados y cierre
+
+- **Medición** (`pruebas/demo_hibrida.py`, 12 casos, top-5; las 12 preguntas se embeddearon en una sola request con la caché):
+
+  | Estrategia | Modo | Acierto@5 | MRR@5 |
+  |---|---|---|---|
+  | seccion | vector | 12/12 | 0,958 |
+  | seccion | bm25 | 10/12 | 0,669 |
+  | seccion | hybrid | 12/12 | 0,917 |
+  | fijo | vector | 12/12 | 0,958 |
+  | fijo | bm25 | 10/12 | 0,590 |
+  | fijo | hybrid | 12/12 | **1,000** |
+
+- **Hipótesis contra resultados:**
+  1. **Se confirma:** la vectorial ya trae la sección correcta en las 12. La diferencia está en la posición.
+  2. **Se confirma a medias.** BM25 pone primero el chunk de `#it-ops`, que la vectorial dejaba segundo en las dos estrategias. En `ExpenseHub`, `CISO` y `USD 2000` la vectorial **ya lo ponía primero**: en este corpus esos términos aparecen junto a palabras del tema, y el embedding no los pierde. En "día 27", BM25 pone el chunk correcto 4.º o 5.º (el "27" no está en el corpus y "día" está en muchas secciones).
+  3. **Se confirma:** BM25 **no encuentra** "me afanaron la compu" ni "¿puedo laburar desde casa?" (0 términos en común con la sección). La híbrida los recupera igual, porque la vectorial los trae primeros.
+  4. **Se confirma:** la híbrida no pierde ningún chunk del top-5 en ninguna estrategia. En `seccion` baja algo el MRR (0,958 → 0,917): en "día 27" y en offboarding, un chunk que BM25 sube **le gana el primer puesto** al correcto. Es lo que anticipa L3: RRF amplía la cobertura, pero no garantiza un mejor orden.
+- **Decisión:** la híbrida **queda candidata**, con el criterio cumplido. **El modo por defecto sigue siendo `vector`** hasta la fase 5, donde se decide con el golden dataset y recall@5/MRR junto con la estrategia. Las dos decisiones interactúan: en `fijo`, la híbrida mejora el MRR; en `seccion`, lo empeora.
+- **De punta a punta (CLI):**
+  - `--mode hybrid` respondió con la cita correcta de `#it-ops` (score RRF 0,032);
+  - `--mode bm25` respondió con el CISO y **0 tokens de embedding**: no llama a Voyage, así que no consume la cuota de 3 RPM;
+  - una pregunta sin términos del corpus da 0 chunks en `bm25`, y el modelo se abstiene con la frase exacta;
+  - un `--mode` inválido lo rechaza argparse (salida 2).
+- **Observación sin acción (por ahora):** con 0 chunks recuperados, el pipeline igual llama al LLM, que se abstiene. Se podría responder la abstención sin llamar al modelo, pero solo pasa en `bm25`, que no es el modo por defecto. Se revisa si `bm25` queda como modo de uso.
+- **Filtros por metadatos (L3):** **no se filtra por documento.** Las preguntas que cruzan documentos (robo de notebook IT ↔ Finance, crédito de capacitación HR ↔ Finance) se romperían con un filtro por `source`.
+
 ## Pendientes de decisión
 
 - Ninguno abierto.
