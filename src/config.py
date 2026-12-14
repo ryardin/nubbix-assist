@@ -61,7 +61,7 @@ EMBEDDING = {
 # --------------------------------------------------------------------------- #
 # Chunking (L2) — valores del plan (ESTRUCTURA.md); fijo se confirma en la fase 1
 # --------------------------------------------------------------------------- #
-# Estrategia A · fijo: ventana deslizante. PROVISORIO hasta el diagnóstico de la fase 1.
+# Estrategia A · fijo: ventana deslizante. 100/25 confirmado por el diagnóstico de la fase 1.
 # 100 y no los 200 de la clase: las secciones miden 77–161 tokens; con 200 una ventana tomaría
 # casi dos secciones y saldrían menos de 20 chunks.
 FIJO_TOKENS = 100
@@ -77,7 +77,7 @@ STRATEGIES = {
     "fijo": f"fijo-{FIJO_TOKENS}-{FIJO_OVERLAP}",
     "seccion": f"seccion-{SECCION_MAX_TOKENS}",
 }
-# PROVISORIA: la estrategia definitiva se elige con los evals de retrieval (fase 5).
+# Elegida con los evals de retrieval (fase 5, docs/decisiones.md): mismo recall@5 que fijo y mejor MRR.
 DEFAULT_STRATEGY = "seccion"
 
 
@@ -88,7 +88,7 @@ TOP_K = 5             # Chunks que recibe el LLM
 CANDIDATES_N = 20     # Candidatos que aporta cada buscador (vectorial y BM25) antes de fusionar
 RRF_K = 60            # Constante de Reciprocal Rank Fusion (valor estándar, L3)
 MODES = ("vector", "bm25", "hybrid")
-# PROVISORIO: la híbrida se adopta (o no) con los evals de retrieval (fase 5).
+# Fase 5: la híbrida no mejora más allá del ruido sobre la vectorial en seccion; queda vector.
 DEFAULT_MODE = "vector"
 
 

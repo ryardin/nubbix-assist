@@ -351,9 +351,16 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
 - **Latencia:** con la caché, la búsqueda tarda 2 a 7 ms. El costo real del retrieval es la llamada a Voyage (unos 0,5 a 0,7 s en la fase 2).
 - **Limitación:** con 30 preguntas y efecto techo (recall de 1,0 en varias configuraciones), el golden **no discrimina en recall**. La diferencia se ve en el orden (MRR). Se documenta en el README.
 
+## 2026-12-14 · Fase 5: golden revisado → decisión final
+
+- **El usuario revisó las 36 preguntas** contra el corpus, sin correcciones. Todas pasan a `revision: "ok"`. `label_chunks` da 0 pendientes y 0 piezas sin chunk.
+- **Nueva corrida:** `evals/results/20261214_183835_retrieval/`. El retrieval es determinista (vectores cacheados, BM25 y RRF con desempate por id), así que **los números son idénticos** a los de la corrida provisoria.
+- **Decisión final: `DEFAULT_STRATEGY = "seccion"`, `DEFAULT_MODE = "vector"`, `TOP_K = 5`.** Ya eran los valores de `config.py`: solo se reemplazan los comentarios "PROVISORIO" por el motivo.
+- La híbrida sigue disponible con `--mode hybrid` y se vuelve a evaluar en la fase 9, junto con el re-ranking: G-28 ("día 27") es un problema de orden que el re-ranking puede resolver.
+
 ## Pendientes de decisión
 
-- **Revisión del golden por parte del usuario** (36 preguntas, planilla en `pruebas/revision_golden.md`).
+- Ninguno abierto.
 
 ## 2026-12-14 · Acceso a Voyage verificado
 
