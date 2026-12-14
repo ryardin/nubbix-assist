@@ -110,6 +110,51 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
   2. La consola de Windows usa cp1252 y no imprime algunos caracteres Unicode. El `main.py` del PI_1 ya lo resuelve con `stream.reconfigure(encoding="utf-8")`, y viene incluido al reutilizarlo.
   3. Los `max_tokens` por proveedor se midieron en el PI_1 con un JSON corto. Con respuestas que llevan citas hay que volver a medirlos en la primera consulta real.
 
+## 2026-12-14 · Fase 1: tokenizer de voyage-4 (corrige el plan)
+
+- **Decisión (con el OK del usuario):** los chunks se miden con el **tokenizer de voyage-4** (`voyageai.Client.tokenize`), no con `tiktoken` (`cl100k_base`), que es lo que decía el plan.
+- **Motivo:** L2 ("Medir en tokens, no en palabras") pide que el tokenizer sea *el del modelo de embeddings*, porque es la unidad con la que ese modelo limita la entrada y cobra. `cl100k_base` es el tokenizer de OpenAI.
+- Además, `tokenize()` corre localmente (sin llamar a la API) y devuelve **offsets en caracteres**. Eso permite aplicar el patrón de `chunk_fijo` de L2: cortar el texto original, no decodificar tokens sueltos.
+- Una dependencia menos: `tiktoken` no se instala.
+- Dependencia nueva: `chromadb==1.5.9`.
+
+## 2026-12-14 · Fase 1: hipótesis del diagnóstico (escrita ANTES de correrlo)
+
+- **Unidad de información:** en este corpus cada regla o ítem de lista ocupa **una línea**. Una regla está "partida" si **ningún chunk la contiene completa**.
+- **Hipótesis:**
+  - `seccion` da **18 chunks** y **0 reglas partidas**, porque ninguna sección supera el tope de 350 tokens;
+  - `fijo` 100/25 da **unos 30 chunks** y **algunas reglas partidas**: las de más de 25 tokens que caigan en un borde de ventana. Además, sus chunks mezclan el final de una sección con el principio de la siguiente.
+- **Criterio para confirmar 100/25** (las reglas partidas en `fijo` son lo que se quiere medir, no un motivo para cambiarlo). Se cambia el tamaño solo si:
+  - (a) salen **menos de 20 chunks** (no cumpliría la consigna), o
+  - (b) las ventanas **casi coinciden con las secciones**: la mayoría toca una sola sección. En ese caso las dos estrategias no se distinguirían.
+
+## 2026-12-14 · Fase 1: resultado del diagnóstico → se confirma `fijo` 100/25
+
+`python -m ingest.diagnostico` (sin embeddings). Corpus: 3 documentos, 18 secciones, 59 reglas (líneas), 2.191 tokens de voyage-4.
+
+| Estrategia | Chunks | Tokens mín./mediana/máx. | Tokens totales | Tocan >1 sección | Reglas partidas |
+|---|---|---|---|---|---|
+| `fijo-100-25` | 30 | 33 / 100 / 100 | 2.866 | 21 de 30 | **4 de 59** |
+| `seccion-350` | 18 | 89 / 133 / 173 | 2.375 | 0 de 18 | **0 de 59** |
+
+- **Contra la hipótesis:** se cumple tal cual.
+  - `seccion` da 18 chunks y no parte ninguna regla.
+  - `fijo` da 30 chunks y parte 4 reglas, todas más largas que el overlap (37, 44, 48 y 57 tokens).
+  - Las partidas: cobro de haberes, rendición del crédito de capacitación, estipendio de Home Office y tiempo de resolución de accesos. Son candidatas para el golden dataset.
+- **Contra el criterio:**
+  - (a) 30 ≥ 20 ✅;
+  - (b) 21 de 30 ventanas tocan más de una sección, así que no coinciden con las secciones ✅.
+  - **Se confirma 100/25.**
+- **Lectura a ojo:**
+  - `fijo` corta palabras ("*encias especiales*", "*endio mensual*");
+  - separa el monto del estipendio ("$45,000 ARS", chunk 02) de cómo se cobra ("se liquida… en el recibo", chunk 03);
+  - mezcla el final de una sección con el principio de la siguiente.
+  - Los chunks de `seccion` se entienden solos gracias a la ruta de headers.
+- **Costo de contexto:** `fijo` embeddea un 31% más de tokens que el corpus (2.866 contra 2.191) por el overlap. `seccion`, un 8% más (2.375) por la ruta de headers.
+- **IDs:** `hr_policies.md::seccion::00` (como en el contrato) y `hr_policies.md::fijo-100-25::00`. La configuración completa queda en el metadato `strategy_id` (`seccion-350`, `fijo-100-25`).
+
+**Corrección a la fase 0:** se dijo que con CRLF "el hash cambiaría según la máquina". `loader.py` lee con `read_text()`, que convierte CRLF en `\n`, así que el hash del texto es el mismo igual. El `.gitattributes` se mantiene: deja los archivos idénticos byte a byte para verificarlos con `sha256sum`, y evita que un editor mezcle finales de línea.
+
 ## Pendientes de decisión
 
 - Ninguno abierto.

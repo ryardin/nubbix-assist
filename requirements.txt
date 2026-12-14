@@ -1,6 +1,6 @@
 # Dependencias directas del proyecto, con versión fija (probadas con Python 3.13).
 # Instalar con: pip install -r requirements.txt
-# Cada fase agrega solo lo que usa (chromadb entra en la fase 1).
+# Cada fase agrega solo lo que usa.
 
 # SDKs de los proveedores de LLM (mismas versiones que el PI_1, donde se probaron)
 google-genai==3.6.1
@@ -9,6 +9,9 @@ anthropic==2.12.0
 
 # Embeddings: Voyage AI (voyage-4). El SDK trae además el tokenizer del modelo.
 voyageai==0.6.1
+
+# Vector database local, persistente y sin infraestructura (L3)
+chromadb==1.5.9
 
 # Validación del contrato de salida
 pydantic==2.14.4
