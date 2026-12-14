@@ -31,8 +31,8 @@ Tres reglas para decidir qué entra:
 | **Qué** | `base.py` (interfaz `LLMProvider`, `LLMResponse`, errores tipados), `__init__.py` (`get_provider`) y los adaptadores `gemini_provider.py`, `groq_provider.py` y `anthropic_provider.py` |
 | **Para qué en PI_2** | (1) **Generar la respuesta** a partir de los chunks recuperados. (2) **Juez de faithfulness** en los evals de generación. (3) Si se hace el extra, query rewriting |
 | **Por qué** | El M2 lo pide explícitamente como patrón: *"conviene ocultar el proveedor detrás de una única función, del mismo modo que en M1 construiste un cliente LLM que permitía cambiar de proveedor sin tocar la lógica de negocio"* (L1, Modelos). Ya trae resuelto: **tool calling forzado** (salida estructurada en los 3 proveedores, aunque cada SDK entrega los argumentos distinto), reintentos con backoff ante 429 y 5xx, timeouts, errores tipados (`Transient`/`Permanent`/`Auth`) y **tokens y latencia normalizados** para las métricas |
-| **Qué cambia** | Nada en la lógica. Solo el `config.py` del que lee (ver 2.3) |
-| **Evidencia** | ⬜ commit · ⬜ prueba de una llamada por proveedor desde PI_2 |
+| **Qué cambia** | Nada en la lógica (`diff` contra el PI_1: solo 3 comentarios que nombraban el triage). Solo el `config.py` del que lee (ver 2.3) |
+| **Evidencia** | ✅ commit `b3ba45e` · ✅ prueba del 2026-12-14 (`pruebas/demo_providers.py`): los 3 proveedores responden desde PI_2 con texto libre y **con tool calling forzado** (`{system_answer, chunks_used}`), en 1 intento. Gemini 4,1 s · Groq 0,9 s · Anthropic 0,9 s. Hallazgo para la fase 2: Gemini puso el chunk en `chunks_used`, pero no lo citó dentro del texto; Groq y Anthropic sí |
 
 **Para la defensa:** el mismo principio se aplica en PI_2 a dos componentes nuevos, `embeddings.py` (una sola función `embeddear()`, L1) y `vector_store.py` (una interfaz propia sobre Chroma, L3). Es la misma idea del cliente LLM, extendida.
 
@@ -43,8 +43,8 @@ Tres reglas para decidir qué entra:
 | **Qué** | La tabla de precios por millón de tokens, con fuente, fecha y `version` |
 | **Para qué en PI_2** | Calcular el costo por consulta (generación + embedding de la pregunta) y el costo de una corrida de evals |
 | **Por qué** | Mismos modelos de LLM, así que los mismos precios. Mantiene el criterio del PI_1: el precio vive en configuración, no en el código, y cada métrica registra con qué versión de precios se calculó |
-| **Qué cambia** | Se agrega el modelo de embeddings (Voyage `voyage-4`: USD 0,06 por millón, con 200 millones de tokens gratis) y se sacan los modelos de guardrails |
-| **Evidencia** | ⬜ commit |
+| **Qué cambia** | Se agrega el modelo de embeddings (Voyage `voyage-4`: USD 0,06 por millón, con 200 millones de tokens gratis; `output: 0`). **Se mantienen** los modelos de guardrails, porque la seguridad también se reutiliza (fase 7). Antes de decidir eso, la idea era sacarlos |
+| **Evidencia** | ✅ commit `a5b180c` · ✅ prueba del 2026-12-14 (`pruebas/demo_metrics.py`): el embedding de una pregunta (11 tokens) cuesta USD 0,00000066 y una generación con Gemini (140+44 tokens) USD 0,000152. Un modelo sin precio da `None`, no 0 |
 
 ### 2.3 Configuración — `src/config.py` (adaptado)
 
@@ -53,8 +53,8 @@ Tres reglas para decidir qué entra:
 | **Qué se reutiliza** | `PROJECT_ROOT` (rutas que funcionan en cualquier máquina), carga del `.env`, `PROVIDERS` (modelo y `max_tokens` por proveedor, con su justificación medida en el PI_1), `TEMPERATURE = 0`, `TIMEOUT_S`, `MAX_RETRIES`, `PROVIDER_ORDER`, `ConfigError`, `get_api_key()` |
 | **Para qué** | Un solo lugar con todos los parámetros y el motivo de cada valor |
 | **Por qué** | Los valores de los modelos ya están justificados con mediciones (por ejemplo, Groq necesita `max_tokens=512` por el límite del nivel gratuito). Rehacer esas pruebas no aporta nada |
-| **Qué cambia** | **Se agrega:** modelo y dimensión de embeddings, ruta de Chroma, parámetros de chunking, `TOP_K`, `RRF_K`. **Se mantienen** `NUBBIX_ENV`, `LOG_RAW_TEXT` y `get_hash_salt()` (amenaza D, §2.11) |
-| **Evidencia** | ⬜ commit |
+| **Qué cambia** | **Se agrega:** `EMBEDDING` (Voyage `voyage-4`, 1024 dimensiones, `input_type`) con `get_embedding_api_key()`, rutas (`CORPUS_DIR`, `CHROMA_DIR`), chunking (`FIJO_TOKENS`, `FIJO_OVERLAP`, `SECCION_MAX_TOKENS`), retrieval (`TOP_K`, `CANDIDATES_N`, `RRF_K`) y `JUDGE_PROVIDER`. `MAX_TICKET_CHARS` pasa a llamarse `MAX_QUESTION_CHARS`. **Se mantienen** `NUBBIX_ENV`, `LOG_RAW_TEXT` y `get_hash_salt()` (amenaza D, §2.11) |
+| **Evidencia** | ✅ commit `b3ba45e` · ✅ prueba del 2026-12-14: `NUBBIX_ENV=prod`, `production` + `LOG_RAW_TEXT=true`, `LOG_RAW_TEXT=si` y la `VOYAGE_API_KEY` vacía frenan con un `ConfigError` claro |
 
 ### 2.4 Registro de métricas — `src/metrics.py` (adaptado)
 
@@ -64,7 +64,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | Registrar cada consulta: tokens, costo y latencia, ahora **por etapa** |
 | **Por qué** | Es otro de los componentes que nombra la consigna. Además, L4 pide medir la latencia **por etapa** y con **p50/p95**, y el PI_1 ya reportaba p50/p95. Se conserva una decisión del PI_1: si un modelo no tiene precio, el costo es `None`, nunca 0, para no esconder el problema |
 | **Qué cambia** | **Se mantiene** el bloque `guard` (acciones, códigos y puntajes, **nunca texto**) y el `question_hash` con sal en lugar del texto (amenaza D). **Entra:** latencia de retrieval y de generación por separado (L4, "Desglosar la latencia"), tokens del embedding de la consulta, `strategy`, `mode`, `top_k` y cantidad de chunks citados |
-| **Evidencia** | ⬜ commit · ⬜ primera línea real en `data/metrics.jsonl` |
+| **Evidencia** | ✅ commit `a5b180c` (fase 0: `load_pricing`, `call_cost`, `guard_block` y `append`, sin cambios de lógica; `append` probado como append-only y sin texto crudo) · ⬜ `build_record()` adaptado (fase 2) · ⬜ primera línea real en `data/metrics.jsonl` |
 
 ### 2.5 Orquestación — `src/pipeline.py` (adaptado, se queda el núcleo)
 
@@ -136,7 +136,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | Que `metrics.jsonl` y los logs **nunca guarden la pregunta del empleado**, solo su hash |
 | **Por qué** | Amenaza D. Las preguntas a un asistente de HR revelan cosas sensibles ("tengo depresión, ¿cuántos días...?", "¿qué pasa si me roban la notebook?"), y **quienes leen los logs son otros empleados** (IT, People). Con amenaza interna esto pesa **más** que en el PI_1, donde se protegían datos de clientes. El hash con sal permite reconocer preguntas repetidas sin guardarlas |
 | **Qué cambia** | Solo el nombre: `ticket_hash` → `question_hash` |
-| **Evidencia** | ⬜ commit · ⬜ línea de `metrics.jsonl` sin texto |
+| **Evidencia** | ✅ commit `a5b180c` (`diff` contra el PI_1 con el nombre normalizado: idéntico) · ✅ prueba del 2026-12-14: el hash es estable y de 64 caracteres, y `loggable()` con `LOG_RAW_TEXT=false` devuelve `<47 car., hash b36fac9a>`. La sal es nueva, no la del PI_1 · ⬜ línea real de `metrics.jsonl` sin texto (fase 2) |
 
 ### 2.12 Canary + filtración del prompt — `leak.py` y `new_canary()` del pipeline (tal cual)
 

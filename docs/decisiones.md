@@ -96,6 +96,20 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
 
 - Coincide con la estimación del plan (unos 2.200 tokens, de 75 a 155 por sección).
 
+## 2026-12-14 · Fase 0: cierre
+
+- Reutilizados y probados desde PI_2:
+  - `providers/` (commit `b3ba45e`);
+  - `config.py` (`b3ba45e`);
+  - `safe_log.py`, `metrics.py` y `pricing.yaml` (`a5b180c`).
+  - La evidencia de cada uno está en `docs/reutilizacion.md`.
+- El `.env` de PI_2 reutiliza las keys de LLM y de OpenAI del PI_1, pero con una **sal nueva** (`GUARD_HASH_SALT`): con la misma sal, un hash filtrado de un proyecto se podría cruzar con los logs del otro.
+- **`metrics.build_record()` se posterga a la fase 2.** Depende de cómo sea el resultado del pipeline (latencia por etapa, chunks citados); escribirlo ahora sería inventar esa forma.
+- **Hallazgos que pasan a la fase 2:**
+  1. En la prueba de tool calling, **Gemini puso el chunk en `chunks_used`, pero no lo citó en el texto**; Groq y Anthropic sí. El prompt tiene que pedir la cita en línea, y la validación de citas tiene que atajar la respuesta que no la tenga.
+  2. La consola de Windows usa cp1252 y no imprime algunos caracteres Unicode. El `main.py` del PI_1 ya lo resuelve con `stream.reconfigure(encoding="utf-8")`, y viene incluido al reutilizarlo.
+  3. Los `max_tokens` por proveedor se midieron en el PI_1 con un JSON corto. Con respuestas que llevan citas hay que volver a medirlos en la primera consulta real.
+
 ## Pendientes de decisión
 
 - Ninguno abierto.
