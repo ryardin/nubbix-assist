@@ -114,7 +114,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | `evals/runner.py` (retrieval y generación, por estrategia) y saber si la diferencia entre `fijo` y `seccion` es real |
 | **Por qué** | Es el tercer componente que nombra la consigna. L5 recomienda *"guardar en caché las respuestas y los veredictos de cada corrida, y recalcular las métricas desde el caché cuando sólo cambia la forma de calcularlas"*: eso es `--summary`. Y L5 advierte que *"con 25 preguntas, una sola pregunta mueve el resultado 4 puntos"*: el bootstrap y McNemar dan una respuesta con números a "¿es ruido?" |
 | **Qué cambia** | Las métricas (precision/recall/hit/MRR, faithfulness, abstención) y la unidad (preguntas por estrategia, en lugar de tickets por versión de prompt) |
-| **Evidencia** | ⬜ commit · ⬜ primera corrida guardada en `evals/results/` |
+| **Evidencia** | ✅ commit `96334a7` (etapa de retrieval: `evals/runner.py`, `evals/bootstrap.py` adaptado, ahora pareado por **pregunta** en lugar de ticket × proveedor) · ✅ primera corrida en `evals/results/20261214_182435_retrieval/` (`--summary` recalcula sin volver a correr) · ⬜ etapa de generación (fase 6) |
 
 ### 2.10 Guardrails — `src/guardrails/` + `guard_setup.py` (tal cual) + `config/guardrails.yaml` (nuevo)
 

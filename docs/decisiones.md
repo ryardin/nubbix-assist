@@ -307,6 +307,50 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
 - **Uso de IA (guía y L5 › Cómo se construye):** Claude propuso las preguntas, la evidencia y las referencias a partir del corpus, durante esta sesión de desarrollo. **Cada pregunta la revisa el usuario contra el corpus** (`revision: "pendiente" → "ok"`) antes de usar el dataset para decidir algo. El runner de la fase 5 avisa si hay preguntas pendientes. El README documenta el proceso.
 - **Resolución (L5 › Tamaño):** con 30 preguntas con respuesta, **una pregunta mueve el recall 3,3 puntos**. Una diferencia de una o dos preguntas entre configuraciones es ruido.
 
+## 2026-12-14 · Fase 5: evals de retrieval — diseño y criterio (escrito antes de correr la suite)
+
+- **Métricas** (L5 › Precision/recall de retrieval), por pregunta con respuesta (las 6 fuera de base no tienen evidencia y van a los evals de generación):
+  - **recall@k** = piezas cubiertas en el top-k / piezas. Una pieza está cubierta si se recuperó alguno de sus chunks (`chunks_por_pieza`). Si una pieza está **partida**, hay que recuperar **todos** los chunks que la contienen: es la opción conservadora. Hoy no hay ninguna partida.
+  - **precision@k** = chunks del top-k que cubren alguna pieza / k (el denominador es k, como en L5, aunque bm25 traiga menos).
+  - **hit@k** y **RR** (1 / posición del primer chunk útil) → **MRR**.
+  - **Tokens de contexto**: la suma de `n_tokens` del top-k, que es el costo que paga la generación.
+  - **Latencia del retrieval**: p50 y p95. Con la caché de embeddings, la latencia vectorial no incluye la llamada a Voyage: se informa como latencia de búsqueda, no del sistema completo.
+- **Grilla:** {fijo, seccion} × {vector, bm25, hybrid} × k ∈ {3, 5}, sobre las mismas 30 preguntas, con la misma definición de cobertura. Las métricas van **globales y por tipo**.
+- **"¿Es ruido?"** (reutilizado del PI_1): bootstrap pareado por pregunta (10.000 sorteos, semilla fija) y McNemar exacto sobre las preguntas discordantes en hit, contra la línea base `seccion · vector · k=5`.
+- **Criterio de decisión, en orden:**
+  1. **Métrica principal: recall@5** (L5: "la métrica que más importa en el retrieval").
+  2. **Estrategia:** gana la de mayor recall@5 en su mejor modo. **Si la diferencia es de 1 pregunta o menos, o el IC 95 % del bootstrap incluye el 0, es empate.** El empate se desempata, en este orden, por MRR, por menos tokens de contexto y, si sigue igual, a favor de **`seccion`**: los chunks no mezclan secciones y la cita nombra una sola.
+  3. **Modo:** `hybrid` se adopta solo si (a) no baja el recall@5 de `vector` **en ningún tipo de pregunta** y (b) **mejora el recall@5 o el MRR más allá del ruido**. Si no, queda `vector`, que es una búsqueda menos y más simple. `bm25` solo no es candidato a modo por defecto: en la fase 3 perdió las paráfrasis.
+  4. **k:** se queda en 5, salvo que en la configuración elegida recall@3 = recall@5, que haría de k=3 la opción más barata. Se mira también por tipo: `cruza_documentos` necesita más de un chunk.
+  5. **Alerta por tipo (L5: "el promedio esconde dónde falla"):** si la configuración ganadora pierde en `parafrasis` o en `cruza_documentos` contra otra, se documenta aunque gane en el promedio.
+- **Condición:** la decisión es **provisoria mientras el golden tenga preguntas con `revision: "pendiente"`**. Después de la revisión del usuario se vuelve a correr (el retrieval no llama a ningún LLM, cuesta una request de Voyage o cero con la caché), y recién ahí se fijan `DEFAULT_STRATEGY`, `DEFAULT_MODE` y `TOP_K`.
+
+## 2026-12-14 · Fase 5: evals de retrieval — resultados (provisorios: golden sin revisar)
+
+- **Corrida:** `evals/results/20261214_182435_retrieval/` (`python -m evals.runner --stage retrieval`). 30 preguntas con respuesta, 6 configuraciones, k = 3 y 5. Costo: una request de Voyage para las 36 preguntas. Sin LLM.
+
+  | Estrategia · modo | Recall@5 | Precision@5 | MRR@5 | Tokens de contexto (k=5) | Recall@3 |
+  |---|---|---|---|---|---|
+  | **seccion · vector** | **1,000** | 0,253 | 0,967 | 663 | 0,978 |
+  | seccion · hybrid | 1,000 | 0,253 | 0,978 | 668 | 1,000 |
+  | seccion · bm25 | 0,889 | 0,227 | 0,818 | 518 | 0,856 |
+  | fijo · vector | 0,989 | 0,260 | 0,894 | 487 | 0,967 |
+  | fijo · hybrid | 0,978 | 0,253 | 0,844 | 490 | 0,978 |
+  | fijo · bm25 | 0,878 | 0,233 | 0,683 | 417 | 0,700 |
+
+- **Decisión según el criterio** (provisoria hasta la revisión del golden): **`seccion · vector · k=5`**, que coincide con los valores por defecto actuales.
+  - **Estrategia:** el recall@5 empata (0,3 preguntas de diferencia entre la mejor de cada estrategia). **Gana `seccion` por MRR**: +0,083, con IC 95 % de fijo − seccion en [−0,161, −0,017], que no incluye el 0.
+  - **Modo:** en `seccion`, la híbrida no pierde en ningún tipo, pero su mejora es ruido: el mismo recall y +0,011 de MRR, con un IC que incluye el 0. **Queda `vector`.** Es lo que anticipaba L3: la híbrida amplía la cobertura, y acá la vectorial ya trae todo.
+  - **k = 5:** con `seccion · vector`, recall@3 = 0,978, porque G-25 ("¿qué trámites hago en el portal de People?") necesita 3 secciones.
+- **Dónde falla cada una (por pregunta):**
+  - **`fijo` pierde en `cruza_documentos`:** en G-22 (robo de notebook en viaje) no trae el chunk de Finance (recall@5 0,67 con vector y 0,33 con hybrid). Es el mismo caso que falló en la fase 2. Con `seccion`, recall 1,0.
+  - **`fijo` pone el chunk útil en 2.º o 3.er lugar más seguido:** 6 preguntas con vector y 9 con hybrid, contra 2 en `seccion · vector`. Son los chunks que mezclan secciones (21 de 30 en la fase 1): un chunk vecino comparte vocabulario y le gana el primer puesto.
+  - **G-28 ("día 27")**, el hard negative, pone primero el chunk de **Haberes** en `seccion` y en `fijo`. Igual trae Reintegro en el 2.º o 3.er lugar: es un problema de orden, no de recall. Es el candidato natural para el re-ranking de la fase 9.
+  - **BM25 solo** pierde las paráfrasis: G-09 "me afanaron la compu", G-14 "wifi del café" y G-15 "pasarle mi clave". Confirma la fase 3.
+- **Precision@5 de alrededor de 0,25 en todas**: es el techo esperable. La mayoría de las preguntas tiene la evidencia en 1 chunk, así que el máximo posible es 0,2 a 0,6 (L5 › Cómo interpretar los valores). Importa como costo: `seccion` lee unos 660 tokens de contexto contra 490 de `fijo`, y la diferencia es de centavos por miles de consultas.
+- **Latencia:** con la caché, la búsqueda tarda 2 a 7 ms. El costo real del retrieval es la llamada a Voyage (unos 0,5 a 0,7 s en la fase 2).
+- **Limitación:** con 30 preguntas y efecto techo (recall de 1,0 en varias configuraciones), el golden **no discrimina en recall**. La diferencia se ve en el orden (MRR). Se documenta en el README.
+
 ## Pendientes de decisión
 
 - **Revisión del golden por parte del usuario** (36 preguntas, planilla en `pruebas/revision_golden.md`).
