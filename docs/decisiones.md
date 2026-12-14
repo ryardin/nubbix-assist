@@ -155,6 +155,24 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
 
 **Corrección a la fase 0:** se dijo que con CRLF "el hash cambiaría según la máquina". `loader.py` lee con `read_text()`, que convierte CRLF en `\n`, así que el hash del texto es el mismo igual. El `.gitattributes` se mantiene: deja los archivos idénticos byte a byte para verificarlos con `sha256sum`, y evita que un editor mezcle finales de línea.
 
+## 2026-12-14 · Fase 1: índice en Chroma — cierre
+
+- `python -m ingest.ingest --strategy all`:
+
+| Colección | Chunks | Tokens facturados | Costo de lista | Latencia |
+|---|---|---|---|---|
+| `nubbix_fijo_100_25` | 30 | 2.854 | USD 0,00017 | 3,1 s |
+| `nubbix_seccion_350` | 18 | 2.357 | USD 0,00014 | 1,1 s |
+
+- Los hashes de los documentos en el índice coinciden con los SHA-256 del corpus anotados en la fase 0: el corpus está intacto.
+- **Nombres de colección:** `nubbix_` + `strategy_id` (`nubbix_seccion_350` y no `nubbix_seccion`, como decía el plan), para que una configuración distinta nunca caiga en la misma colección (L2).
+- **Verificación del índice (L3, "Lo que la base no sabe"):** cada colección guarda proveedor, modelo, dimensión y `strategy_id`. `vector_store.abrir()` rechaza el índice si no coinciden con `config`. Probado: con la dimensión cambiada a 512 se rechaza con un mensaje claro. Un índice inexistente sugiere el comando de ingesta.
+- **Telemetría de Chroma apagada** (`anonymized_telemetry=False`): el índice tiene documentación interna.
+- **Reproducibilidad:** al re-chunkear se obtienen exactamente los mismos IDs que hay en el índice, en las dos estrategias.
+- **Tokens facturados contra tokens locales:** Voyage facturó 2.854 tokens y el tokenizer local cuenta 2.866 en `fijo`. Hay una diferencia menor al 1%. Para el costo se usa el valor facturado (`total_tokens` de la API).
+- **Primer uso del tokenizer:** el SDK descarga el tokenizer de voyage-4 desde HuggingFace y lo guarda en caché. Va al README como requisito de red de la primera corrida.
+- **Observación con 3 preguntas (no es una conclusión):** con "¿Qué pasa si cargo la rendición el día 27?", `seccion` pone "Cobro de Haberes" (0,255) por encima de "Reintegro de Gastos" (0,240), que es el correcto. La búsqueda vectorial anda floja con fechas y números: motiva la híbrida (fase 3) y entra al golden dataset. "Robo de notebook en un viaje" (cruza IT ↔ Finance) no trae la parte de Finance en el top 3 en ninguna estrategia.
+
 ## Pendientes de decisión
 
 - Ninguno abierto.
