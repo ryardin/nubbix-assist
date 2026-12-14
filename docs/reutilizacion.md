@@ -64,7 +64,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | Registrar cada consulta: tokens, costo y latencia, ahora **por etapa** |
 | **Por qué** | Es otro de los componentes que nombra la consigna. Además, L4 pide medir la latencia **por etapa** y con **p50/p95**, y el PI_1 ya reportaba p50/p95. Se conserva una decisión del PI_1: si un modelo no tiene precio, el costo es `None`, nunca 0, para no esconder el problema |
 | **Qué cambia** | **Se mantiene** el bloque `guard` (acciones, códigos y puntajes, **nunca texto**) y el `question_hash` con sal en lugar del texto (amenaza D). **Entra:** latencia de retrieval y de generación por separado (L4, "Desglosar la latencia"), tokens del embedding de la consulta, `strategy`, `mode`, `top_k` y cantidad de chunks citados |
-| **Evidencia** | ✅ commit `a5b180c` (fase 0: `load_pricing`, `call_cost`, `guard_block` y `append`, sin cambios de lógica; `append` probado como append-only y sin texto crudo) · ⬜ `build_record()` adaptado (fase 2) · ⬜ primera línea real en `data/metrics.jsonl` |
+| **Evidencia** | ✅ commit `a5b180c` (fase 0: `load_pricing`, `call_cost`, `guard_block` y `append`, sin cambios de lógica; `append` probado como append-only y sin texto crudo) · ✅ `build_record()` adaptado en el commit `38be520`: latencia por etapa, costo del embedding y conteo de chunks **sin IDs** (amenaza D) · ✅ primera línea real en `data/metrics.jsonl` (2026-12-14): 0,7 s de retrieval, 3,1 s de generación, USD 0,0006 |
 
 ### 2.5 Orquestación — `src/pipeline.py` (adaptado, se queda el núcleo)
 
@@ -74,7 +74,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | Garantizar que la salida siempre cumpla `{user_question, system_answer, chunks_related}` y que **ninguna cita sea inventada** |
 | **Por qué** | L4 lo pide para el rewriter: *"con el mismo criterio de salidas validadas que se trabajó en M1"*. Y L5 pide verificar de forma determinista que "cada cita apunta a un fragmento que efectivamente estaba en el contexto": eso entra **como un error de validación más** en el loop existente, sin lógica nueva |
 | **Qué cambia** | **Se agrega** la validación de citas (cada `[chunk_id]` tiene que estar entre los recuperados). **Se mantienen** la integración con los guardrails (`check_input` antes de recuperar, `check_output` sobre la respuesta), la respuesta segura ante un block y el canary. El pipeline nace con `guard=None` opcional (§2.10) |
-| **Evidencia** | ⬜ commit · ⬜ prueba con una cita inventada que se rechaza y se reintenta |
+| **Evidencia** | ✅ commit `38be520` · ✅ `pruebas/demo_citas.py`: una cita inventada, una respuesta sin citas, un `chunks_used` distinto y una abstención mal hecha se rechazan, y el mensaje de corrección **no repite el ID inventado** · ✅ `pruebas/demo_pipeline.py`: 12 de 12 consultas válidas con los 3 proveedores · ✅ un 503 real de Gemini se reintentó con backoff y la consulta salió bien. ⬜ Queda pendiente ver en vivo un reintento por citas: en 13 consultas ningún modelo cometió el error |
 
 ### 2.6 CLI — `src/main.py` (adaptado)
 
@@ -84,7 +84,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | El servicio de consulta que pide la consigna (`src/`, "CLI o endpoint") |
 | **Por qué** | La guía pide verificar "que el JSON de salida sea consumible por otro sistema sin transformaciones adicionales": separar stdout y stderr y usar códigos de salida es exactamente eso, y ya está probado |
 | **Qué cambia** | Argumentos: la pregunta, `--strategy`, `--mode vector\|bm25\|hybrid`, `--top-k` |
-| **Evidencia** | ⬜ commit · ⬜ ejemplo de comando y respuesta en el README |
+| **Evidencia** | ✅ commit `38be520` · ✅ códigos de salida probados: vacía o larga → 65, `--top-k 0` → 78, sal corta → 78, rate limit de Voyage → 69 · ⬜ ejemplo de comando y respuesta en el README (fase 10) |
 
 ### 2.7 Prompts versionados — `src/prompts.py` + `prompts/*.yaml` (adaptado)
 
@@ -94,7 +94,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | El prompt de generación y el del juez de faithfulness |
 | **Por qué** | Lo piden la guía y los entregables: *"Versioná los prompts de generación y del juez en archivos YAML, como en M1"* |
 | **Qué cambia** | Marcadores nuevos (`{chunks}`, `{question}`, `{abstention}`). La sanitización protege `<pregunta>` y `<chunk>`: los chunks se presentan como **datos, no como instrucciones** |
-| **Evidencia** | ⬜ commit |
+| **Evidencia** | ✅ commit `38be520` · ✅ `sanitize()` neutraliza `</chunk>`, `<CHUNK id=…>`, `< / pregunta >` y `</fra​gmentos>` con un invisible, y deja intacto `<chunking>` |
 
 ### 2.8 Contrato con Pydantic — `src/schemas.py` (se reutiliza el patrón)
 
@@ -104,7 +104,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | `RAGAnswer` (lo que devuelve el LLM: `system_answer`, `chunks_used`) y `RAGResponse` (el contrato de salida) |
 | **Por qué** | Ya está probado que funciona con los 3 proveedores |
 | **Qué cambia** | El contenido entero: es otro contrato |
-| **Evidencia** | ⬜ commit |
+| **Evidencia** | ✅ commit `38be520` · ✅ los 3 proveedores devuelven la tool `responder_con_citas` válida contra `RAGAnswer` en el primer intento (12 de 12) |
 
 ### 2.9 Estructura de evals — `evals/run_evals.py` y `evals/bootstrap.py` (adaptado)
 
@@ -136,7 +136,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | Que `metrics.jsonl` y los logs **nunca guarden la pregunta del empleado**, solo su hash |
 | **Por qué** | Amenaza D. Las preguntas a un asistente de HR revelan cosas sensibles ("tengo depresión, ¿cuántos días...?", "¿qué pasa si me roban la notebook?"), y **quienes leen los logs son otros empleados** (IT, People). Con amenaza interna esto pesa **más** que en el PI_1, donde se protegían datos de clientes. El hash con sal permite reconocer preguntas repetidas sin guardarlas |
 | **Qué cambia** | Solo el nombre: `ticket_hash` → `question_hash` |
-| **Evidencia** | ✅ commit `a5b180c` (`diff` contra el PI_1 con el nombre normalizado: idéntico) · ✅ prueba del 2026-12-14: el hash es estable y de 64 caracteres, y `loggable()` con `LOG_RAW_TEXT=false` devuelve `<47 car., hash b36fac9a>`. La sal es nueva, no la del PI_1 · ⬜ línea real de `metrics.jsonl` sin texto (fase 2) |
+| **Evidencia** | ✅ commit `a5b180c` (`diff` contra el PI_1 con el nombre normalizado: idéntico) · ✅ prueba del 2026-12-14: el hash es estable y de 64 caracteres, y `loggable()` con `LOG_RAW_TEXT=false` devuelve `<47 car., hash b36fac9a>`. La sal es nueva, no la del PI_1 · ✅ línea real de `data/metrics.jsonl` (commit `38be520`): solo `question_hash` y `question_chars`, sin texto ni IDs de chunks |
 
 ### 2.12 Canary + filtración del prompt — `leak.py` y `new_canary()` del pipeline (tal cual)
 

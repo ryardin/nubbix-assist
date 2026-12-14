@@ -173,6 +173,61 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
 - **Primer uso del tokenizer:** el SDK descarga el tokenizer de voyage-4 desde HuggingFace y lo guarda en caché. Va al README como requisito de red de la primera corrida.
 - **Observación con 3 preguntas (no es una conclusión):** con "¿Qué pasa si cargo la rendición el día 27?", `seccion` pone "Cobro de Haberes" (0,255) por encima de "Reintegro de Gastos" (0,240), que es el correcto. La búsqueda vectorial anda floja con fechas y números: motiva la híbrida (fase 3) y entra al golden dataset. "Robo de notebook en un viaje" (cruza IT ↔ Finance) no trae la parte de Finance en el top 3 en ninguna estrategia.
 
+## 2026-12-14 · Fase 2: diseño de la consulta mínima (escrito antes de implementar)
+
+- **Flujo:** pregunta → validación (vacía o larga: no se llama a nada) → embedding de la pregunta (`input_type="query"`) → top-k en Chroma → prompt con los chunks delimitados → LLM con failover y reintentos de validación (el núcleo del PI_1) → validación de citas → contrato → métrica.
+- **Validación de citas determinista (L5, "Chequeos deterministas")**, como un error de validación más dentro del loop del PI_1:
+  1. una respuesta que no se abstiene tiene que tener **al menos una cita en línea** `[chunk_id]`. Esto ataja lo que hizo Gemini en la fase 0;
+  2. cada cita tiene que ser **uno de los chunks recuperados**;
+  3. `chunks_used` tiene que coincidir con las citas del texto;
+  4. la abstención es **exactamente la frase fija**, sin citas y con `chunks_used` vacío.
+  - Si falla, se reintenta con un mensaje de corrección que **no repite texto del modelo**: no se nombran los IDs inventados, solo se dice cuántos son. Es el mismo principio que `validation_feedback` del PI_1.
+- **`chunks_related` sale de las citas del texto**, no de todo el top-k: la consigna pide "los chunks usados para responder".
+- **La frase de abstención vive en el YAML del prompt** (`abstention:`), y la usan tanto el prompt como el detector: una sola fuente de verdad.
+- **Los chunks y la pregunta van en el mensaje de usuario, delimitados** (`<chunk id="…">` y `<pregunta>`), y se sanitizan con el `sanitize_ticket` del PI_1 generalizado a esas dos etiquetas. Un chunk envenenado que trajera `</chunk>` no puede romper la estructura del prompt (amenaza B).
+- **El canary va desde ya** (es parte del núcleo del pipeline del PI_1). **`guard=None`**: los hooks de `check_input` y `check_output` quedan en el pipeline, pero se prueban en la fase 7.
+- **Amenaza D en las métricas:** `metrics.jsonl` guarda **cuántos** chunks se recuperaron y se citaron, **no sus IDs**. Un ID como `hr_policies.md::seccion::02` revela el tema ("Licencias por Enfermedad") aunque la pregunta esté hasheada. Los evals guardan los IDs en sus propios resultados, que no tienen preguntas reales de empleados.
+- **Estrategia por defecto de la CLI:** `seccion`, **provisoria**. La elección final se hace con los evals de la fase 5.
+- **Errores de embeddings:** una key de Voyage rechazada se reporta como `CredencialesInvalidasError` (salida 78). Cualquier otro error de Voyage, como `ServicioNoDisponibleError` (salida 69). Un índice inexistente o incompatible es un error de configuración (salida 78), con el comando para construirlo.
+
+## 2026-12-14 · Fase 2: límite de Voyage sin medio de pago → caché de embeddings (con el OK del usuario)
+
+- **Hallazgo:** sin un medio de pago cargado, Voyage limita la cuenta a **3 requests y 10K tokens por minuto**. Los 200M de tokens gratis siguen valiendo con tarjeta. En la prueba por proveedor, las consultas 3 a 12 dieron rate limit. El pipeline lo tradujo bien a `ServicioNoDisponibleError` (salida 69) y no llamó a ningún LLM.
+- **Decisión del usuario:** **no cargar tarjeta.** Se usa una caché de embeddings de preguntas.
+- **Diseño** (`src/embeddings.py`, `embeddear_con_cache`):
+  - las preguntas que faltan se embeddean **en un solo lote**: una request para todo el golden dataset;
+  - el mismo vector sirve para las dos estrategias, los modos y los proveedores, porque es el mismo modelo;
+  - L5 recomienda cachear en los evals.
+- **Amenaza D en la caché:**
+  - (1) se activa **solo a pedido** (`usar_cache=True`, en evals y pruebas). **La CLI nunca la usa**: una pregunta real de un empleado no queda en disco;
+  - (2) la clave es un **HMAC con la sal** de `GUARD_HASH_SALT` sobre modelo, dimensión, `input_type` y texto. Nunca se guarda el texto. Verificado: el archivo no contiene ninguna de las preguntas;
+  - (3) `data/cache/` está en `.gitignore`.
+- **Costo para la CLI:** como máximo 3 consultas por minuto. Pasado ese límite responde con la salida 69 ("reintentar más tarde"), que es el comportamiento correcto de un servicio con cuota.
+
+## 2026-12-14 · Fase 2: consulta mínima — resultados y cierre
+
+- **Prueba por proveedor** (`pruebas/demo_pipeline.py`, 4 casos × 3 proveedores, sin failover y con caché):
+  - **12 de 12 válidas en el primer intento**: 0 reintentos de validación y 0 citas inventadas.
+  - Los 3 proveedores **se abstienen con la frase exacta** en la pregunta fuera de base ("¿guardería?").
+  - El hallazgo de la fase 0 (Gemini no citaba dentro del texto) **no se repitió**: con las reglas de citas del prompt, Gemini cita en línea en los 4 casos. La validación de citas igual lo ataja si vuelve a pasar (probado offline: 8 casos en `pruebas/demo_citas.py`).
+  - "Robo de notebook en un viaje" (cruza IT ↔ Finance): los 3 responden con IT §Equipos e IT §Soporte. Esta última ya menciona "gestionar el reintegro con Finance", pero ninguno trae el chunk de Finance. Va al golden dataset como caso de recall.
+  - Latencia de generación: Gemini 2,2–6,6 s, Groq 0,8–1,4 s, Anthropic 0,8–1,7 s.
+  - Tokens: Anthropic usa unos 2.700 de entrada contra 1.400 de Gemini y 1.650 de Groq, por el tokenizer y el schema de la tool.
+- **`max_tokens` (hallazgo 3 de la fase 0):** la salida más larga fue de 295 tokens (Anthropic) y la de Groq, de 172. Entran con margen en 2048 y 512: **no se cambian**.
+- **Primera consulta real** en `data/metrics.jsonl` (se commitea como evidencia):
+  - "¿Qué aprobaciones necesito para comprar una licencia de software de USD 1500?" → Manager + VP, con la cita correcta;
+  - 3,8 s en total (**0,7 s de retrieval y 3,1 s de generación**);
+  - 1.443 tokens de generación y 21 de embedding; USD 0,0006 de lista.
+  - La línea no tiene texto ni IDs de chunks.
+- **Las pruebas no ensucian las métricas reales:** van a `pruebas/metrics_prueba.jsonl` con `NUBBIX_METRICS_FILE`.
+- **Errores de la CLI probados:**
+  - pregunta vacía o de más de 2000 caracteres → 65;
+  - `--top-k 0` → 78;
+  - sal corta → 78, antes de gastar nada;
+  - Voyage con rate limit → 69;
+  - 503 de Gemini → reintento con backoff y la consulta sale bien.
+- **Logs:** se silencian `httpx2` (la copia de httpx del SDK de Gemini) y `google_genai`, que llenaban `-v` con cada request.
+
 ## Pendientes de decisión
 
 - Ninguno abierto.
