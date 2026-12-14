@@ -5,20 +5,21 @@ pregunta, ni los chunks, ni la respuesta): amenaza D, logs leídos por otros emp
 La pregunta se registra solo como question_hash (HMAC con sal, ver safe_log.py).
 
 Reutilizado del PI_1 (docs/reutilizacion.md, §2.4): load_pricing(), call_cost(),
-guard_block() y append() sin cambios de lógica.
-build_record() se escribe en la fase 2, cuando exista el resultado del pipeline: en PI_2 la
-línea lleva latencia POR ETAPA (retrieval / generación, L4 "Desglosar la latencia"), tokens del
-embedding de la pregunta, strategy, mode, top_k y cantidad de chunks citados.
+guard_block() y append() sin cambios de lógica. build_record() se adaptó al RAG (fase 2): la
+línea lleva latencia POR ETAPA (retrieval / generación, L4 "Desglosar la latencia"), tokens y
+costo del embedding de la pregunta, strategy, mode, top_k y cuántos chunks se citaron.
 """
 
 import json
 import logging
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
 
 from src.config import PROJECT_ROOT
+from src.safe_log import question_hash
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +80,101 @@ def guard_block(d_input, d_output, pricing: dict) -> tuple[dict | None, float | 
         "scores": {"input": d_input.scores if d_input else None, "output": d_output.scores if d_output else None},
     }
     return block, cost
+
+
+def build_record(
+    *,
+    request_id: str,
+    question: str,
+    status: str,
+    latency_s: float,
+    strategy: str,
+    mode: str,
+    top_k: int,
+    prompt_version: str,
+    result=None,
+    calls: list[dict] | None = None,
+    retrieval=None,
+    guard_input=None,
+    source: str = "cli",
+) -> dict:
+    """Arma la línea de métricas de una consulta, haya salido bien o no.
+
+    - `status`: "ok" o el tipo de error ("consulta_invalida", "contrato_invalido", ...).
+    - `result`: el RAGResult si salió bien. Si falló, se pasan `calls` y `retrieval` del error:
+      lo que se llegó a gastar también cuesta.
+    - `source`: "cli" o "eval", para separar el uso real de las corridas de evaluación.
+
+    Amenaza D: NUNCA texto (ni pregunta, ni chunks, ni respuesta) y tampoco los ids de los chunks
+    (revelan el tema: "Licencias por Enfermedad"). Solo cantidades, tiempos, costos y el hash.
+    """
+    pricing = load_pricing()
+    if result is not None:
+        calls, retrieval = result.calls, result.retrieval
+    calls = calls or []
+
+    call_records = [{**call, "cost_usd": call_cost(call, pricing)} for call in calls]
+    costs = [call["cost_usd"] for call in call_records]
+    # Si alguna llamada no tiene precio, el total tampoco se conoce (no se suma de menos).
+    generation_cost = None if None in costs else round(sum(costs), 8)
+
+    embedding = None
+    embedding_cost = 0.0
+    if retrieval is not None:
+        embedding_cost = call_cost({"model": retrieval.embedding_model, "prompt_tokens": retrieval.embedding_tokens,
+                                    "completion_tokens": 0}, pricing)
+        embedding = {"model": retrieval.embedding_model, "tokens": retrieval.embedding_tokens}
+
+    if result is not None:
+        guard, guard_cost = guard_block(result.guard_input, result.guard_output, pricing)
+    else:
+        guard, guard_cost = guard_block(guard_input, None, pricing)
+
+    parts = (generation_cost, embedding_cost, guard_cost)
+    total_cost = None if None in parts else round(sum(parts), 8)
+
+    return {
+        "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "request_id": request_id,
+        "source": source,
+        "status": status,
+        "prompt_version": prompt_version,
+        "strategy": strategy,
+        "mode": mode,
+        "top_k": top_k,
+        "provider": result.provider if result is not None else None,
+        "model": result.model if result is not None else None,
+        "validation_retries": result.validation_retries if result is not None else None,
+        "providers_tried": list(dict.fromkeys(call["provider"] for call in calls)),
+        "auth_errors": sorted({call["provider"] for call in calls if call["outcome"] == "auth_error"}),
+        # Tokens de GENERACIÓN (todas sus llamadas). Los del embedding van en `embedding`.
+        "tokens": {
+            "prompt": sum(call["prompt_tokens"] for call in calls),
+            "completion": sum(call["completion_tokens"] for call in calls),
+            "total": sum(call["prompt_tokens"] + call["completion_tokens"] for call in calls),
+            "cached": sum(call.get("cached_tokens", 0) for call in calls),
+        },
+        "embedding": embedding,
+        "cost_usd": {"generation": generation_cost, "embedding": embedding_cost, "guard": guard_cost,
+                     "total": total_cost},
+        # Latencia por etapa (L4, "Desglosar la latencia"): sin esto no se sabe qué optimizar.
+        "latency_s": {
+            "total": round(latency_s, 3),
+            "retrieval": retrieval.latency_s if retrieval is not None else None,
+            "generation": result.generation_latency_s if result is not None else None,
+        },
+        # Cantidades, no ids (amenaza D).
+        "chunks": {
+            "retrieved": len(retrieval.chunks) if retrieval is not None else 0,
+            "cited": len(result.output.chunks_related) if result is not None else 0,
+        },
+        "abstained": result.abstained if result is not None else None,
+        "calls": call_records,
+        "guard": guard,
+        "question_hash": question_hash(question),
+        "question_chars": len(question),
+        "pricing_version": pricing["version"],
+    }
 
 
 def append(record: dict, path: Path = METRICS_FILE) -> None:

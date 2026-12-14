@@ -71,6 +71,16 @@ FIJO_OVERLAP = 25
 SECCION_MAX_TOKENS = 350
 
 
+# Nombre de cada configuración (colección de Chroma y prefijo de los IDs). La ingesta puede
+# construir otras por parámetro; la consulta usa estas.
+STRATEGIES = {
+    "fijo": f"fijo-{FIJO_TOKENS}-{FIJO_OVERLAP}",
+    "seccion": f"seccion-{SECCION_MAX_TOKENS}",
+}
+# PROVISORIA: la estrategia definitiva se elige con los evals de retrieval (fase 5).
+DEFAULT_STRATEGY = "seccion"
+
+
 # --------------------------------------------------------------------------- #
 # Retrieval (L3)
 # --------------------------------------------------------------------------- #

@@ -13,6 +13,9 @@ venv/
 # Índice vectorial: se reconstruye con un comando (python -m ingest.ingest --strategy ...)
 data/chroma/
 
+# Caché de embeddings de preguntas (solo evals y pruebas; claves HMAC, sin texto)
+data/cache/
+
 # Editor / SO
 .vscode/
 .idea/
