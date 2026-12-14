@@ -1,0 +1,5 @@
+# Fin de línea LF en todos los archivos de texto, en cualquier sistema operativo.
+# Motivo: la ingesta calcula un hash de cada documento del corpus. Si Git lo convirtiera a CRLF
+# al clonarlo en Windows, el hash y los offsets cambiarían según la máquina, y el índice no sería
+# reproducible (decisión del 2026-12-14, docs/decisiones.md).
+* text=auto eol=lf

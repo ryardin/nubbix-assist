@@ -1,0 +1,91 @@
+# Bitácora de decisiones — Nubbix Assist (PI_2)
+
+Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la respalda. Las hipótesis y los criterios se escriben **antes** de ver resultados (L2, L4, L5; misma práctica que el PI_1).
+
+---
+
+## 2026-12-14 · Plan inicial
+
+- Plan en `ESTRUCTURA.md`, armado a partir de la consigna (5 páginas guardadas en `CONSIGNA.md`, `EJEMPLOS.md`, `ENTREGABLES.md`, `EVALUACION.md` y `GUIA.md`) y del material de L1 a L5.
+- Corpus descargado de la carpeta de Drive de Henry, **sin modificar**, en `data/corpus/`. Tiene 3 documentos con 6 secciones `##` cada uno, de 75 a 155 tokens por sección (estimado).
+  - Consecuencia: la estrategia por sección da **18 chunks**. El mínimo de 20 de la consigna lo cumple la estrategia de tamaño fijo (~30).
+
+## 2026-12-14 · Reutilización del PI_1
+
+- Se reutilizan los tres componentes que nombra la consigna (cliente LLM, registro de métricas, estructura de evals), el núcleo del pipeline, la CLI, los prompts en YAML y el patrón del contrato. Detalle, motivos y evidencia en `docs/reutilizacion.md`.
+- Regla: todo se **copia dentro del repo** (el repo tiene que ser autocontenido) y se vuelve a probar en PI_2.
+
+## 2026-12-14 · Seguridad: se reutiliza frente a amenaza interna (corrige una propuesta anterior)
+
+- **Propuesta descartada:** dejar afuera los guardrails del PI_1 porque "los usuarios son empleados internos y el M2 no los pide".
+- **Motivo del cambio:** los empleados infieles son un problema real. Un asistente interno tiene sus propias amenazas, y un RAG suma una que el triage no tenía: el envenenamiento del corpus.
+- **Decisión:** se cubren las 6 amenazas:
+  - **A** · hacer que el asistente afirme una política falsa;
+  - **B** · envenenar el corpus;
+  - **C** · datos sensibles o credenciales en la pregunta;
+  - **D** · logs leídos por otros empleados;
+  - **E** · extraer el system prompt;
+  - **F** · uso fuera de rol o contenido ofensivo.
+- **Cómo:**
+  - se reutiliza el paquete `src/guardrails/` sin cambiar su código, porque está desacoplado, con una política nueva en `config/guardrails.yaml`;
+  - también se reutilizan `safe_log.py`, el canary y `run_adversarial.py`;
+  - **uso nuevo:** escaneo de los chunks en la ingesta, con cuarentena (B).
+- **Orden:** va **después** de los evals de calidad (fases 7 y 8). Es un agregado propio que la rúbrica del M2 no puntúa, y la guía pide no saltar a lo opcional antes de tener el flujo principal medido. Los evals de calidad corren con `--sin-guardrails`.
+- **Si hay que recortar:** primero Prompt Guard, después el juez de salida, después el canary. Con lo que queda se siguen cubriendo las 6 amenazas.
+- **Fuera de alcance:** control de acceso por documento. Todo el corpus es de acceso general.
+
+## 2026-12-14 · Cierre de las decisiones abiertas
+
+- **Embeddings:** OpenAI `text-embedding-3-small` (1536 dimensiones, coseno; L1). Se descartó el MiniLM local porque trunca a 128 tokens. Falta verificar el saldo de la key en la fase 0.
+- **Estrategia `fijo`:** 100 tokens con overlap de 25, **provisorio**. Se confirma o ajusta con el diagnóstico de la fase 1 (L2).
+- **Generador y juez:** generador Gemini con failover (Gemini → Groq → Anthropic), como en el PI_1. Juez Anthropic Haiku, de otro proveedor, para no juzgarse a sí mismo (L5).
+- **Extra credit:** se hacen **los 3** que lista `EVALUACION.md`:
+  - re-ranking con cross-encoder, con el delta de métricas contra el pipeline sin re-ranking y su costo en latencia;
+  - query rewriting / multi-query para preguntas mal formuladas, con su efecto medido;
+  - UI mínima en Streamlit con citas navegables (no se ve en el módulo: es investigación propia).
+  - Todos van en la fase 9, cuando el flujo principal ya esté medido, y cada uno con su criterio escrito antes de medir.
+- **Regla de L1 a L5 (aclaración del usuario):** el material de clase es la base, **no un límite**. Se puede sumar lo que no se vio en clase si mejora el RAG, siempre justificado con una fuente.
+
+## 2026-12-14 · Embeddings: se cambia OpenAI por Voyage AI `voyage-4` (corrige la decisión anterior)
+
+- **Qué pasó:** la prueba de acceso con la `OPENAI_API_KEY` del PI_1 devolvió `429 — You have no credits remaining`.
+- **Opciones evaluadas:**
+  - cargar saldo en OpenAI;
+  - un modelo de embeddings de Anthropic: **no existe**. La documentación oficial dice *"Anthropic does not offer its own embedding model"* y recomienda Voyage AI (platform.claude.com/docs/en/build-with-claude/embeddings);
+  - Voyage AI.
+- **Decisión:** **Voyage AI `voyage-4`**, con 1024 dimensiones (el valor por defecto) y coseno.
+- **Motivos:**
+  - **200 millones de tokens gratis** (precios de MongoDB Atlas, consultados el 2026-12-14). El corpus tiene unos 2.200 tokens, así que el proyecto entero entra en el nivel gratuito;
+  - es multilingüe, y el corpus está en español;
+  - tiene 32K de contexto: no trunca como MiniLM;
+  - distingue `input_type="query"` de `"document"`, lo que mejora el retrieval. Es una asimetría que conviene explicar en la defensa;
+  - los vectores vienen normalizados, así que coseno y producto punto dan lo mismo (L1);
+  - es el proveedor que recomienda Anthropic, y el juez del proyecto ya es Anthropic.
+- **Consecuencias:**
+  - hace falta una nueva variable, `VOYAGE_API_KEY` (cuenta de MongoDB Atlas → *AI Model APIs*). Va en `.env.example`;
+  - `embeddings.py` tiene que recibir el `input_type` (`document` en la ingesta, `query` en la consulta). La interfaz única de L1 se mantiene;
+  - `pricing.yaml`: `voyage-4` cuesta USD 0,06 por millón de tokens, después de los gratis;
+  - **posible impacto en el extra credit:** Voyage tiene rerankers por API (`rerank-3` y `rerank-3-lite`, también con 200 millones de tokens gratis). Que se usen o no para el re-ranking se decide en la fase 9, después de revisar qué se vio en L4 sobre cross-encoders.
+- **Fuera de clase:** Voyage no se vio en el módulo. Se justifica con la documentación de Anthropic, según la regla aclarada hoy: L1 a L5 son la base, no un límite.
+
+## 2026-12-14 · Fase 0: repositorio
+
+- `git init` con rama `main`.
+- `.gitignore`: credenciales, venv, `data/chroma/` (el índice se reconstruye con un comando) y `pruebas/`, como en el PI_1. También queda afuera la copia de la consigna de Henry y las notas de sesión.
+  - Diferencia con el PI_1: **`ESTRUCTURA.md` sí se versiona**, porque `docs/` lo cita como el plan.
+- **`.gitattributes` con `eol=lf`.** Git en Windows (`core.autocrlf=true`) iba a convertir el corpus a CRLF. Con eso, el hash de cada documento (fase 1) y los conteos de tokens cambiarían según la máquina donde se clone.
+- SHA-256 del corpus tal como se descargó (LF), para verificar que nunca se modifique:
+  - `finance_processes.md` `b8d558ce…f90ae99`
+  - `hr_policies.md` `1233f348…f78ee`
+  - `it_manual.md` `65f92df2…bf2777`
+
+## Pendientes de decisión
+
+- Ninguno abierto.
+
+## 2026-12-14 · Acceso a Voyage verificado
+
+- Llamada HTTP a `ai.mongodb.com/v1/embeddings` con la `VOYAGE_API_KEY` del `.env`, en el Free Tier y sin tarjeta.
+- Resultado: `voyage-4` devolvió 1024 dimensiones y vectores de norma 1.0.
+- Prueba semántica: el documento sobre la licencia por mudanza contra una pregunta parafraseada dio coseno 0,53. Es una sola muestra: no se saca ninguna conclusión de calidad.
+- Consumo: 15 y 11 tokens, con latencias de 0,46 s y 0,69 s.
