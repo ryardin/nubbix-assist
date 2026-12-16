@@ -358,6 +358,99 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
 - **Decisión final: `DEFAULT_STRATEGY = "seccion"`, `DEFAULT_MODE = "vector"`, `TOP_K = 5`.** Ya eran los valores de `config.py`: solo se reemplazan los comentarios "PROVISORIO" por el motivo.
 - La híbrida sigue disponible con `--mode hybrid` y se vuelve a evaluar en la fase 9, junto con el re-ranking: G-28 ("día 27") es un problema de orden que el re-ranking puede resolver.
 
+## 2026-12-14 · Fase 6: evals de generación — diseño y criterio (escrito antes de correr)
+
+- **Decisiones con el OK del usuario:**
+  1. **Las dos estrategias**, `fijo` y `seccion`, con `vector` y k=5, sobre las 36 preguntas. ENTREGABLES pide la suite "para cada estrategia de chunking". Esto **corrige el plan del contexto de sesión**, que decía solo `seccion`.
+  2. **El juez de faithfulness ve solo los chunks CITADOS** y la respuesta. La consigna pide que la respuesta "se sostenga en los chunks que cita". Es más estricto que juzgar contra todo el top-5: un dato que sale de un chunk recuperado pero no citado cuenta como no respaldado, y así se detectan las citas que apuntan al chunk equivocado.
+  3. **La correctitud la mide un segundo juez** contra la `respuesta_referencia` (L5 › Relevancia y correctitud; "una suite con dos jueces"). Es la tercera columna de la tabla de diagnóstico.
+- **Generador:** se fija `gemini` (`providers=["gemini"]`), el primero del failover en producción. Así las dos estrategias se comparan con el mismo modelo: con failover, una cuota agotada mezclaría modelos y confundiría la comparación (mismo criterio que `run_evals.py` del PI_1). Pausa de 4,5 s entre llamadas; si no responde, espera 60 s y reintenta hasta 3 veces (PI_1). Cada fila registra el proveedor y el modelo.
+- **Jueces:** Anthropic `claude-haiku-5-5`, un proveedor distinto del generador. Usan **tool calling forzado con un modelo Pydantic** (mismo patrón que el generador), en una sola llamada y sin reintentos de validación. Si la salida no valida → el veredicto es `None` y se cuenta aparte; nunca se convierte en un puntaje (L5).
+  - **`prompts/judge_faithfulness.yaml`:** recibe los chunks citados y la respuesta, **sin la pregunta ni la referencia** (L5: "su única pregunta es si lo que se dijo está en lo que se leyó"). Devuelve `afirmaciones: [{texto, respaldada}]`. Las marcas `[chunk_id]` se sacan de la respuesta antes de juzgar: el juez decide por el contenido, no por la cita. Las frases del tipo "no encontré X en la documentación" no son afirmaciones a verificar. **faithfulness = respaldadas / afirmaciones**; abstención o lista vacía → `None`.
+  - **`prompts/judge_correctness.yaml`:** recibe la pregunta, la referencia y la respuesta, **sin el contexto**. Veredicto `correcta` (1) / `parcial` (0,5) / `incorrecta` (0) con una rúbrica escrita: correcta si dice lo mismo que la referencia en lo esencial (puede agregar datos); parcial si falta una parte; incorrecta si contradice la referencia o no contesta.
+  - **Sin llamada al juez:** fuera de base → la correctitud es la abstención (1 si se abstuvo, 0 si no). Con respuesta pero abstenido → correctitud 0 y faithfulness `None`.
+- **Chequeos deterministas (sin LLM, L5):**
+  - **Citas válidas:** el pipeline ya rechaza las inventadas, así que se mide lo que el modelo hizo **antes** de corregirse: las llamadas con `invalid_citations` y los reintentos de validación.
+  - **Citas pertinentes:** chunks citados que están en `chunks_esperados` / chunks citados. Mide si cita el chunk de la evidencia y no uno vecino.
+  - **Hechos clave:** % presentes en la respuesta, normalizando mayúsculas, tildes y separadores de miles (`45,000` = `45.000` = `45000`).
+- **Abstención (bonus):** correcta en G-31 a G-36 (de 6) e indebida en las 30 con respuesta, por comparación exacta con la frase fija.
+- **Latencia y costo:** p50/p95 de retrieval, generación y total; USD por consulta del generador y USD de los jueces por separado. El embedding sale de la caché (0 llamadas a Voyage).
+- **Tabla de diagnóstico (L5 › Diagnosticar):** por pregunta, recall@5 (de la evidencia) × faithfulness × correctitud → `funciona` / `retrieval` / `generación (agrega datos)` / `generación o etiqueta`. Una falla es correctitud < 1 o faithfulness < 1.
+- **Caché y reanudación (L5 › Cuánto cuesta evaluar; PI_1):** `evals/results/<fecha>_generation/rows.jsonl`, una fila por estrategia × pregunta, que se escribe apenas llega y trae la respuesta, los ids recuperados y citados, y los veredictos crudos. `--resume <carpeta>` saltea las filas hechas; `--summary <carpeta>` recalcula sin llamar a ningún modelo; `--rejuzgar <carpeta>` vuelve a llamar solo a los jueces (para después de calibrar). Las preguntas son del golden, no de empleados: guardar el texto no expone a nadie (amenaza D).
+- **Calibración del juez (L5 › Chequeos deterministas):** `evals/calibracion_juez.py` arma una planilla con 10 respuestas: todas las que tengan faithfulness < 1 o correctitud < 1 y, hasta completar 10, una muestra con semilla fija. Cada una trae la respuesta, los chunks citados y los veredictos. **La revisa el usuario a mano.** El `calibracion.py` del PI_1 no sirve: calibraba la `confidence` del triage, no un juez.
+  - **Criterio:** el juez se acepta si coincide con la revisión humana en **9 de 10 respuestas o más**, en cada juez. Si no, se ajusta el prompt del juez y se rejuzga desde la caché, sin volver a generar.
+- **Hipótesis (antes de correr):**
+  - **H1:** faithfulness promedio ≥ 0,90 en `seccion`. El prompt obliga a citar y el contexto es chico (unos 660 tokens).
+  - **H2:** abstención correcta 6/6 e indebida ≤ 1/30.
+  - **H3:** `fijo` responde peor **G-22** (robo de notebook en viaje): el retrieval no trae Finance, así que la respuesta queda parcial. Es una falla de **retrieval** en la tabla de diagnóstico.
+  - **H4:** hechos clave ≥ 90 % en `seccion`.
+  - **H5:** **G-28** ("día 27") es el candidato a falla de generación: Haberes viene primero en el contexto.
+- **Criterio sobre la estrategia:** la elección se hizo con retrieval, como pide la consigna, y la generación **no la cambia por sí sola**. Si `fijo` supera a `seccion` en correctitud o faithfulness más allá del ruido (bootstrap pareado; empate si la diferencia es de 1 pregunta o menos, o el IC incluye el 0), se documenta y se discute antes de tocar la configuración.
+
+## 2026-12-15 · Fase 6: se corrige la referencia de G-27 (después de la primera corrida, con el OK del usuario)
+
+- **Qué:** `respuesta_referencia` pasa de "Se retienen 90 días (se hacen cada 6 horas)." a **"Se retienen 90 días."** La evidencia, los hechos clave y los chunks esperados no cambian, así que los números de retrieval de la fase 5 siguen valiendo.
+- **Por qué:** la pregunta es por cuánto tiempo se guardan los backups, no cada cuánto se hacen. El juez marcaba `parcial` a las dos estrategias por omitir un dato que nadie pidió. Es un error de etiqueta (L5: "lo primero que se revisa es la etiqueta"), igual que los que se recortaron en la fase 4.
+- **Efecto:** se volvió a llamar solo al juez de correctitud y solo en G-27 (`--rejuzgar <carpeta> --juez correctness --ids G-27`). Pasa a `correcta` en las dos estrategias: correctitud de **0,933 a 0,950 en ambas**, sin cambios en la comparación. Las otras 70 filas quedaron idénticas.
+- **Transparencia:** es un cambio del golden hecho **después** de ver resultados, y sube la métrica. Por eso se deja el antes y el después, y la copia de los veredictos anteriores en la carpeta de la corrida (`rows_antes_de_rejuzgar_*.jsonl`).
+
+## 2026-12-15 · Fase 6: calibración del juez, ronda 1 → faithfulness NO se acepta (escrito antes de rejuzgar)
+
+- **Resultado** (revisión a mano del usuario, 10 respuestas, criterio 9 de 10): **correctitud 10/10, se acepta; faithfulness 7/10, no se acepta.** Planilla: `evals/results/20261214_192114_generation/calibracion_juez.md`.
+  - El usuario marcó 8/10 al principio. Claude le señaló G-21 y, al volver a mirarla, el usuario retiró el acuerdo.
+- **Los 3 errores son por permisivo** (les dio 1,0):
+  - **G-10 · seccion** y **G-29 · fijo:** evaluó los detalles y no contó como afirmación el "Sí" o el "No" inicial, que es la conclusión.
+  - **G-21 · fijo:** la respuesta dice "descargando la factura" (y salió con palabras pegadas); el juez la reescribió como "cargando", que es lo que dice el chunk, y la dio por respaldada.
+- **Cambio de diseño, con el OK del usuario:** el juez de faithfulness **pasa a ver la pregunta**. Se aparta de L5 ("recibe sólo el contexto y la respuesta"). Motivo: sin la pregunta, un "Sí" no afirma nada verificable. La pregunta sirve **solo para interpretar** la respuesta, **no es una fuente**: un dato que está en la pregunta y no en los chunks sigue sin respaldo. La referencia sigue oculta, que es lo que separa faithfulness de correctitud.
+- **`judge_faithfulness` 1.0 → 1.1:** recibe la pregunta, la conclusión "sí/no" cuenta como afirmación y las afirmaciones se copian sin corregirlas. Los ejemplos del prompt son inventados, no del golden.
+- **Se rejuzga faithfulness en toda la corrida**, sin volver a generar. Se espera que el promedio **baje**; H1 (≥ 0,90 en `seccion`) se vuelve a evaluar con el valor nuevo.
+- **Ronda 2 de la calibración:** 10 respuestas de **preguntas que no estuvieron en la ronda 1** (el ajuste salió de aquellas), una por pregunta, solo para el juez de faithfulness: hasta 5 con faithfulness < 1 y el resto con 1,0, con semilla fija. Incluye aprobadas a propósito, porque el problema fue ser permisivo. Mismo criterio: 9 de 10.
+
+## 2026-12-15 · Fase 6: corrección de la entrada anterior y `judge_faithfulness` 1.2 (escrito antes de rejuzgar con la 1.2)
+
+- **Corrección: G-21 no era un error del juez, fue un error de lectura de Claude.** La respuesta salió con las palabras pegadas: "Lorindescargandolafactura" es "**Lo rindes cargando** la factura", no "descargando". El juez la leyó bien. Claude le había señalado el supuesto error al usuario, que por eso retiró su acuerdo: la marca original era correcta. **La ronda 1 queda en 8/10** (errores: G-10 · seccion y G-29 · fijo). Sigue sin aceptarse. El texto pegado sí es un defecto real del generador, y explica que falte el hecho clave "30 días".
+- **La v1.1 se descartó.** Se rejuzgó toda la corrida con ella y el promedio **subió** (0,975 y 0,983), al revés de lo previsto. Corregía G-10 y G-29 · fijo, pero aprobaba afirmaciones que el usuario había aceptado como no respaldadas en G-28 (las dos) y G-29 · seccion. Contra las marcas de la ronda 1, con G-21 corregida: 7/10.
+- **v1.2:** antes de decidir, el juez copia el fragmento de la respuesta y la **evidencia literal** del contexto; sin evidencia, no hay respaldo. Aclara que los datos del empleado salen de la pregunta y no del contexto, y que remitir a otro proceso no respalda sus requisitos.
+- **Las marcas de la ronda 1 se usaron para ajustar el prompt**, así que el acuerdo sobre ellas no valida al juez. Lo valida la ronda 2, con preguntas que no estuvieron en la 1.
+- **Efecto conocido:** una respuesta correcta que repite la situación del empleado ("como cargaste la rendición después del día 25", G-28) baja su faithfulness. Es coherente con las marcas del usuario, pero hace que la métrica sea conservadora.
+
+## 2026-12-16 · Fase 6: calibración ronda 2 → juez aceptado; resultados y cierre
+
+- **Calibración, ronda 2** (revisión a mano del usuario, 10 respuestas de preguntas que no estuvieron en la ronda 1): **faithfulness 10/10, se acepta** `judge_faithfulness` 1.2. Correctitud ya estaba aceptada (10/10 en la ronda 1). Planilla: `evals/results/20261214_192114_generation/calibracion_juez_2.md`.
+  - En la planilla de la ronda 1, la casilla de G-21 · fijo sigue sin marcar, así que `--contar` da 7/10. El valor corregido es 8/10 (ver la entrada anterior). No cambia la conclusión: la ronda 1 no se aceptó.
+  - **Límite de la muestra:** 8 de las 10 eran respuestas aprobadas, casi todas copias directas del chunk. Muestra que el juez no es permisivo con esas, pero dice poco de las respuestas con inferencias: solo había dos (G-14 y G-30 · fijo).
+- **Resultados finales** (36 preguntas por estrategia, `vector`, k=5, Gemini `gemini-3.5-flash-lite`):
+
+| Métrica | fijo | seccion |
+|---|---|---|
+| Faithfulness (30 con respuesta) | 0,925 | **0,956** |
+| Correctitud (30 con respuesta) | 0,950 | 0,950 |
+| Hechos clave presentes | 92,9 % | **97,6 %** |
+| Citas pertinentes | 0,967 | **0,992** |
+| Abstención correcta (fuera de base) | **6/6** | 5/6 |
+| Abstención indebida | 0/30 | 0/30 |
+| Latencia de generación p50 / p95 | 2,40 / 6,26 s | 1,71 / 4,54 s |
+| USD por consulta (generación) | 0,000624 | 0,000624 |
+
+- **Estrategia: se mantiene `seccion · vector · k=5`.** Las diferencias con `fijo` en correctitud (0,0 preguntas) y faithfulness (0,9 preguntas, IC [−0,092, +0,025]) son ruido. La elección sigue apoyada en el retrieval (fase 5).
+- **Hipótesis:**
+  - **H1 se cumple** (0,956) y **H4 se cumple** (97,6 %).
+  - **H2 no se cumple:** abstención correcta 5/6 en `seccion`. En **G-34** ("¿cuánto me reintegran por almorzar cuando voy a la oficina?") dio el tope de los viajes y después aclaró que no encontró lo de la oficina. No inventó nada, pero no usó la frase fija, y un empleado puede quedarse con el número equivocado.
+  - **H3 se cumple:** G-22 en `fijo` tiene recall 0,67 y queda parcial: falla de retrieval. En `seccion` funciona.
+  - **H5 se cumple solo en la etiqueta:** G-28 figura como "generación agrega datos", pero la respuesta es correcta. Es el efecto conservador del juez, no una falla.
+- **Qué falla de verdad, leyendo las respuestas:**
+  - **G-10 · seccion (incorrecta):** a "¿puedo trabajar desde casa todos los días?" contesta "Sí" y enseguida dice que hay un mínimo de 2 días por mes en la oficina. Se contradice.
+  - **G-29 · fijo (incorrecta):** empieza con "No" aunque el curso supera el crédito. `seccion` acierta el "Sí", pero queda parcial.
+  - **G-25 · seccion:** dice que las facturas de cursos se cargan en el portal de People; es en ExpenseHub. **El juez de correctitud la dio por correcta** porque cubre la referencia, y la detectó el de faithfulness: es el motivo para tener los dos.
+  - **G-21 · fijo:** parte de la respuesta salió con las palabras pegadas. Se entiende, pero es un defecto del generador que ninguna métrica mide directamente; lo mostró la falta de un hecho clave.
+  - El patrón de G-10 y G-29 es el mismo: **el "sí/no" inicial no coincide con los datos que siguen**.
+- **Limitaciones de la medición:**
+  - **La faithfulness es conservadora:** cuenta como no respaldadas algunas conclusiones que se deducen del chunk (G-12, "no necesitás certificado"; G-14, "sí, hay que usar la VPN") y los datos que dio el empleado (G-28). El valor sirve para comparar estrategias con el mismo juez, no como porcentaje de alucinación.
+  - Con 30 preguntas, una mueve 3,3 puntos. Es una sola corrida por estrategia.
+  - Ningún modelo citó un chunk inexistente en 72 consultas: el reintento por citas sigue sin verse en vivo.
+  - La latencia de retrieval da 0,00 s porque los embeddings salen de la caché. La real es la de la fase 2 (0,7 s).
+- **No se toca el prompt de generación en esta fase:** corregir G-10, G-29 y G-34 mirando el golden y medir con el mismo golden no probaría nada. Queda como candidato a medir por separado.
+
 ## Pendientes de decisión
 
 - Ninguno abierto.

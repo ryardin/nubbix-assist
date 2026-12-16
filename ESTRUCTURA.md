@@ -47,7 +47,7 @@ PI_2/
 ├── prompts/
 │   ├── generation_v1.yaml       # Responder SOLO con los chunks, citar [chunk_id], frase de abstención fija
 │   ├── judge_faithfulness.yaml  # Juez: afirmaciones atómicas + veredicto por afirmación (L5)
-│   └── judge_relevance.yaml     # (opcional) relevancia 1–5 con rúbrica
+│   └── judge_correctness.yaml   # Juez: correctitud contra la referencia del golden (reemplaza al de relevancia)
 ├── evals/
 │   ├── dataset.jsonl            # Golden dataset: ≥30 preguntas + casos fuera de base
 │   ├── label_chunks.py          # Deriva los chunks esperados por estrategia desde la evidencia y verifica que exista
@@ -218,7 +218,7 @@ Bien distintas, como pide la guía:
 | Etapa | Métricas | Cómo |
 |---|---|---|
 | Retrieval | precision@k, recall@k, hit@k, MRR; tokens de contexto | Determinista, contra la evidencia. Con k = 3 y 5, modos vector / bm25 / hybrid. **Global y por tipo de pregunta** (L5) |
-| Generación | **faithfulness** (LLM-as-judge: afirmaciones atómicas → respaldadas / no). El juez ve solo el contexto y la respuesta (L5) | Abstención → faithfulness `None`, no 0 ni 1. JSON ilegible → `None` (L5) |
+| Generación | **faithfulness** (LLM-as-judge: afirmaciones atómicas → respaldadas / no). El juez ve los chunks citados, la pregunta (solo para interpretar) y la respuesta; se aparta de L5, ver `decisiones.md` | Abstención → faithfulness `None`, no 0 ni 1. JSON ilegible → `None` (L5) |
 | Generación (deterministas) | % de citas válidas, % de hechos clave presentes | Sin LLM (L5) |
 | Abstención (bonus) | abstención correcta (fuera de base) y abstención indebida (con respuesta) | Comparación con la frase fija |
 | Latencia y costo | p50 / p95 por etapa (retrieval, generación), USD por consulta | Como en PI_1 (L4) |

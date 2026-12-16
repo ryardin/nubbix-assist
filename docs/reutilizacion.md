@@ -74,7 +74,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | Garantizar que la salida siempre cumpla `{user_question, system_answer, chunks_related}` y que **ninguna cita sea inventada** |
 | **Por qué** | L4 lo pide para el rewriter: *"con el mismo criterio de salidas validadas que se trabajó en M1"*. Y L5 pide verificar de forma determinista que "cada cita apunta a un fragmento que efectivamente estaba en el contexto": eso entra **como un error de validación más** en el loop existente, sin lógica nueva |
 | **Qué cambia** | **Se agrega** la validación de citas (cada `[chunk_id]` tiene que estar entre los recuperados). **Se mantienen** la integración con los guardrails (`check_input` antes de recuperar, `check_output` sobre la respuesta), la respuesta segura ante un block y el canary. El pipeline nace con `guard=None` opcional (§2.10) |
-| **Evidencia** | ✅ commit `38be520` · ✅ `pruebas/demo_citas.py`: una cita inventada, una respuesta sin citas, un `chunks_used` distinto y una abstención mal hecha se rechazan, y el mensaje de corrección **no repite el ID inventado** · ✅ `pruebas/demo_pipeline.py`: 12 de 12 consultas válidas con los 3 proveedores · ✅ un 503 real de Gemini se reintentó con backoff y la consulta salió bien. ⬜ Queda pendiente ver en vivo un reintento por citas: en 13 consultas ningún modelo cometió el error |
+| **Evidencia** | ✅ commit `38be520` · ✅ `pruebas/demo_citas.py`: una cita inventada, una respuesta sin citas, un `chunks_used` distinto y una abstención mal hecha se rechazan, y el mensaje de corrección **no repite el ID inventado** · ✅ `pruebas/demo_pipeline.py`: 12 de 12 consultas válidas con los 3 proveedores · ✅ un 503 real de Gemini se reintentó con backoff y la consulta salió bien. ⬜ Queda pendiente ver en vivo un reintento por citas: en 13 consultas ningún modelo cometió el error, y tampoco en las 72 de los evals de generación (fase 6) |
 
 ### 2.6 CLI — `src/main.py` (adaptado)
 
@@ -94,7 +94,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | El prompt de generación y el del juez de faithfulness |
 | **Por qué** | Lo piden la guía y los entregables: *"Versioná los prompts de generación y del juez en archivos YAML, como en M1"* |
 | **Qué cambia** | Marcadores nuevos (`{chunks}`, `{question}`, `{abstention}`). La sanitización protege `<pregunta>` y `<chunk>`: los chunks se presentan como **datos, no como instrucciones** |
-| **Evidencia** | ✅ commit `38be520` · ✅ `sanitize()` neutraliza `</chunk>`, `<CHUNK id=…>`, `< / pregunta >` y `</fra​gmentos>` con un invisible, y deja intacto `<chunking>` |
+| **Evidencia** | ✅ commit `38be520` · ✅ `sanitize()` neutraliza `</chunk>`, `<CHUNK id=…>`, `< / pregunta >` y `</fra​gmentos>` con un invisible, y deja intacto `<chunking>` · ✅ fase 6: `judge_faithfulness.yaml` (1.2) y `judge_correctness.yaml` (1.0); `sanitize()` suma `<contexto>`, `<respuesta>` y `<referencia>` |
 
 ### 2.8 Contrato con Pydantic — `src/schemas.py` (se reutiliza el patrón)
 
@@ -114,7 +114,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | `evals/runner.py` (retrieval y generación, por estrategia) y saber si la diferencia entre `fijo` y `seccion` es real |
 | **Por qué** | Es el tercer componente que nombra la consigna. L5 recomienda *"guardar en caché las respuestas y los veredictos de cada corrida, y recalcular las métricas desde el caché cuando sólo cambia la forma de calcularlas"*: eso es `--summary`. Y L5 advierte que *"con 25 preguntas, una sola pregunta mueve el resultado 4 puntos"*: el bootstrap y McNemar dan una respuesta con números a "¿es ruido?" |
 | **Qué cambia** | Las métricas (precision/recall/hit/MRR, faithfulness, abstención) y la unidad (preguntas por estrategia, en lugar de tickets por versión de prompt) |
-| **Evidencia** | ✅ commit `96334a7` (etapa de retrieval: `evals/runner.py`, `evals/bootstrap.py` adaptado, ahora pareado por **pregunta** en lugar de ticket × proveedor) · ✅ primera corrida en `evals/results/20261214_182435_retrieval/` (`--summary` recalcula sin volver a correr) · ⬜ etapa de generación (fase 6) |
+| **Evidencia** | ✅ commit `96334a7` (etapa de retrieval: `evals/runner.py`, `evals/bootstrap.py` adaptado, ahora pareado por **pregunta** en lugar de ticket × proveedor) · ✅ primera corrida en `evals/results/20261214_182435_retrieval/` (`--summary` recalcula sin volver a correr) · ✅ etapa de generación (fase 6: `evals/generation.py`, `evals/judges.py`): corrida en `evals/results/20261214_192114_generation/`, 72 de 72 filas sin errores. La caché por corrida permitió **rejuzgar con 3 versiones del prompt del juez sin volver a generar** (`--rejuzgar`, agregado en PI_2) |
 
 ### 2.10 Guardrails — `src/guardrails/` + `guard_setup.py` (tal cual) + `config/guardrails.yaml` (nuevo)
 
@@ -164,7 +164,7 @@ Tres reglas para decidir qué entra:
 |---|---|---|
 | Hipótesis y criterio de decisión **escritos antes** de ver resultados | Criterio para elegir la estrategia de chunking y para adoptar la híbrida y los extras | L2: *"exactamente como se decidían los umbrales y las versiones de prompt en M1"*. L4 y L5: "criterios definidos antes" |
 | Bitácora de decisiones con fecha y motivo (`docs/decisiones.md`) | La misma | L2 y L3: "se documenta junto con su motivo" |
-| Calibrar el LLM-as-judge con una muestra revisada a mano | Juez de faithfulness | L5: *"como se hizo con el LLM-as-judge de M1"* |
+| Calibrar el LLM-as-judge con una muestra revisada a mano | Los dos jueces, con criterio de 9/10. Correctitud: 10/10. Faithfulness: 8/10 en la ronda 1 (se ajustó el prompt) y 10/10 en la ronda 2, con preguntas nuevas | L5: *"como se hizo con el LLM-as-judge de M1"* |
 | Delimitar el texto que no es instrucción | Los chunks van delimitados: si un documento dijera "ignorá las instrucciones", es un dato (amenaza B) | Seguridad del M1 |
 | Evals de calidad con los guardrails apagados | `--sin-guardrails` en los evals de retrieval y generación: la seguridad no ensucia la comparación de chunking | PI_1 (fase 3 antes de la 4) |
 | Diseñar `pipeline.py` con `guard=None` opcional | El pipeline nace preparado y no se reescribe cuando llegan los guardrails | PI_1 |
