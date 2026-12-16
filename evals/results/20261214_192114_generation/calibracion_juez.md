@@ -175,7 +175,7 @@ No se reembols
 | La factura debe cargarse dentro de los 30 días posteriores a la compra. | sí |
 | La rendición del gasto se gestiona con el equipo de Finance. | sí |
 
-- [ ] De acuerdo con el juez de faithfulness
+- [x] De acuerdo con el juez de faithfulness
 
 **Juez de correctitud** → correcta: Indica USD 500 anuales y la rendición cargando la factura en ExpenseHub dentro de los 30 días, coincidiendo con la referencia; el detalle de Finance es un dato adicional no contradictorio.
 

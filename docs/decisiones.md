@@ -417,7 +417,7 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
 ## 2026-12-16 · Fase 6: calibración ronda 2 → juez aceptado; resultados y cierre
 
 - **Calibración, ronda 2** (revisión a mano del usuario, 10 respuestas de preguntas que no estuvieron en la ronda 1): **faithfulness 10/10, se acepta** `judge_faithfulness` 1.2. Correctitud ya estaba aceptada (10/10 en la ronda 1). Planilla: `evals/results/20261214_192114_generation/calibracion_juez_2.md`.
-  - En la planilla de la ronda 1, la casilla de G-21 · fijo sigue sin marcar, así que `--contar` da 7/10. El valor corregido es 8/10 (ver la entrada anterior). No cambia la conclusión: la ronda 1 no se aceptó.
+  - El usuario restauró la marca de G-21 · fijo en la planilla de la ronda 1 (ver la entrada anterior): `--contar` da **8/10**. La ronda 1 sigue sin aceptarse.
   - **Límite de la muestra:** 8 de las 10 eran respuestas aprobadas, casi todas copias directas del chunk. Muestra que el juez no es permisivo con esas, pero dice poco de las respuestas con inferencias: solo había dos (G-14 y G-30 · fijo).
 - **Resultados finales** (36 preguntas por estrategia, `vector`, k=5, Gemini `gemini-3.5-flash-lite`):
 
