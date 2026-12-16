@@ -77,7 +77,8 @@ def build_prompt(version: str, question: str, chunks: list[tuple[str, str]]) -> 
 # Etiquetas que delimitan datos en el prompt, en cualquier variante: mayúsculas, espacios
 # ("</ chunk >") o atributos ("<chunk id=x>"). El \b exige que la palabra termine ahí:
 # "<chunking>" no coincide. El grupo 1 captura la barra de cierre; el 2, el nombre.
-_TAGS = ("pregunta", "chunk", "fragmentos")
+# Las tres últimas delimitan los prompts de los jueces (evals/judges.py, fase 6).
+_TAGS = ("pregunta", "chunk", "fragmentos", "contexto", "respuesta", "referencia")
 _TAG = re.compile(r"<\s*(/?)\s*(" + "|".join(_TAGS) + r")\b[^>]*>", re.IGNORECASE)
 
 # Caracteres que se conservan aunque sean "de control": salto de línea y tabulación.

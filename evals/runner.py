@@ -3,6 +3,7 @@
     python -m evals.runner --stage retrieval              # corre la grilla y escribe la carpeta
     python -m evals.runner --stage retrieval --limit 5    # prueba rápida con 5 preguntas
     python -m evals.runner --summary evals/results/<carpeta>   # recalcula desde rows.jsonl (L5: caché)
+    python -m evals.runner --stage generation             # fase 6: ver evals/generation.py
 
 Etapa retrieval (sin LLM): {fijo, seccion} × {vector, bm25, hybrid} × k ∈ {3, 5} sobre las preguntas
 con respuesta del golden. Las preguntas se embeddean en una sola request (caché de embeddings).
@@ -19,7 +20,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from evals import bootstrap, label_chunks
+from evals import bootstrap, generation, label_chunks
 from evals.retrieval_metrics import metricas
 from ingest.loader import cargar_corpus
 from src import config, embeddings
@@ -263,30 +264,52 @@ def a_markdown(resumen: dict, carpeta: str) -> str:
 
 
 def escribir_resumen(carpeta: Path) -> dict:
-    filas = [json.loads(l) for l in (carpeta / "rows.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
-    resumen = resumir(filas)
+    if carpeta.name.endswith("_generation"):
+        golden = {p["id"]: p for p in label_chunks.cargar(label_chunks.DATASET)}
+        resumen = generation.resumir(generation.leer_filas(carpeta), golden)
+        markdown = generation.a_markdown(resumen, carpeta.name)
+    else:
+        filas = [json.loads(l) for l in (carpeta / "rows.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+        resumen = resumir(filas)
+        markdown = a_markdown(resumen, carpeta.name)
     (carpeta / "summary.json").write_text(json.dumps(resumen, ensure_ascii=False, indent=2), encoding="utf-8")
-    (carpeta / "summary.md").write_text(a_markdown(resumen, carpeta.name), encoding="utf-8")
+    (carpeta / "summary.md").write_text(markdown, encoding="utf-8")
     return resumen
 
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Suite de evals de Nubbix Assist.")
-    parser.add_argument("--stage", choices=["retrieval"], help="Etapa a correr (generation: fase 6).")
+    parser.add_argument("--stage", choices=["retrieval", "generation"], help="Etapa a correr.")
     parser.add_argument("--limit", type=int, help="Solo las primeras N preguntas (prueba rápida).")
     parser.add_argument("--summary", type=Path, help="Recalcula el resumen de una corrida guardada.")
+    parser.add_argument("--resume", type=Path, help="Retoma una corrida de generación cortada.")
+    parser.add_argument("--rejuzgar", type=Path, help="Vuelve a llamar solo a los jueces de una corrida de generación.")
+    parser.add_argument("--juez", choices=generation.JUECES, help="Con --rejuzgar: solo este juez.")
+    parser.add_argument("--ids", nargs="+", help="Con --rejuzgar: solo estas preguntas.")
     args = parser.parse_args()
 
     if args.summary:
         carpeta = args.summary
-    elif args.stage == "retrieval":
+    elif args.rejuzgar:
+        carpeta = args.rejuzgar
+        generation.rejuzgar(carpeta, {p["id"]: p for p in cargar_golden(None)},
+                            jueces=(args.juez,) if args.juez else generation.JUECES,
+                            ids=set(args.ids) if args.ids else None)
+    elif args.resume:
+        carpeta = args.resume
+        generation.correr(cargar_golden(args.limit), carpeta)
+    elif args.stage:
         preguntas = cargar_golden(args.limit)
-        carpeta = RESULTS_DIR / f"{datetime.now():%Y%m%d_%H%M%S}_retrieval"
+        carpeta = RESULTS_DIR / f"{datetime.now():%Y%m%d_%H%M%S}_{args.stage}"
         carpeta.mkdir(parents=True)
-        correr_retrieval(preguntas, carpeta)
+        if args.stage == "retrieval":
+            correr_retrieval(preguntas, carpeta)
+        else:
+            generation.correr(preguntas, carpeta)
     else:
-        parser.error("Indicar --stage o --summary.")
+        parser.error("Indicar --stage, --resume, --rejuzgar o --summary.")
+    carpeta = carpeta.resolve()
     escribir_resumen(carpeta)
     print((carpeta / "summary.md").read_text(encoding="utf-8"))
     log(f"Resultados en {carpeta.relative_to(config.PROJECT_ROOT)}")
