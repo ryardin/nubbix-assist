@@ -1,0 +1,1115 @@
+{
+  "por_estrategia": {
+    "fijo": {
+      "filas": 36,
+      "errores": [],
+      "con_respuesta": 30,
+      "faithfulness": 0.925,
+      "faithfulness_n": 30,
+      "faithfulness_lt1": [
+        "G-12",
+        "G-14",
+        "G-28",
+        "G-29",
+        "G-30"
+      ],
+      "correctitud": 0.95,
+      "correctas": 28,
+      "parciales": [
+        "G-22"
+      ],
+      "incorrectas": [
+        "G-29"
+      ],
+      "hechos_clave": 0.9285714285714286,
+      "hechos_faltan": [
+        "G-21",
+        "G-22"
+      ],
+      "citas_pertinentes": 0.9666666666666667,
+      "abstencion_correcta": [
+        6,
+        6
+      ],
+      "no_se_abstuvo": [],
+      "abstencion_indebida": [],
+      "juez_ilegible": [],
+      "validation_retries": 0,
+      "llamadas_citas_invalidas": 0,
+      "llamadas_schema_invalido": 0,
+      "latencias": {
+        "retrieval": {
+          "p50": 0.003,
+          "p95": 0.004
+        },
+        "generation": {
+          "p50": 2.396,
+          "p95": 6.265
+        },
+        "total": {
+          "p50": 2.402,
+          "p95": 6.271
+        }
+      },
+      "gen_cost_usd_por_consulta": 0.0006235083333333333,
+      "judge_cost_usd_total": 0.0178274,
+      "gen_cost_usd_total": 0.0224463,
+      "modelos": [
+        "gemini:gemini-3.5-flash-lite"
+      ],
+      "diagnostico": {
+        "funciona": [
+          "G-01",
+          "G-02",
+          "G-03",
+          "G-04",
+          "G-05",
+          "G-06",
+          "G-07",
+          "G-08",
+          "G-09",
+          "G-10",
+          "G-11",
+          "G-13",
+          "G-15",
+          "G-16",
+          "G-17",
+          "G-18",
+          "G-19",
+          "G-20",
+          "G-21",
+          "G-23",
+          "G-24",
+          "G-25",
+          "G-26",
+          "G-27"
+        ],
+        "generacion_agrega": [
+          "G-12",
+          "G-14",
+          "G-28",
+          "G-29",
+          "G-30"
+        ],
+        "retrieval": [
+          "G-22"
+        ]
+      },
+      "por_tipo": {
+        "cruza_documentos": {
+          "n": 5,
+          "correctitud": 0.9,
+          "faithfulness": 1.0
+        },
+        "hard_negative": {
+          "n": 5,
+          "correctitud": 0.8,
+          "faithfulness": 0.75
+        },
+        "parafrasis": {
+          "n": 7,
+          "correctitud": 1.0,
+          "faithfulness": 0.8571428571428571
+        },
+        "simple": {
+          "n": 8,
+          "correctitud": 1.0,
+          "faithfulness": 1.0
+        },
+        "termino_exacto": {
+          "n": 5,
+          "correctitud": 1.0,
+          "faithfulness": 1.0
+        }
+      }
+    },
+    "seccion": {
+      "filas": 36,
+      "errores": [],
+      "con_respuesta": 30,
+      "faithfulness": 0.9555555555555556,
+      "faithfulness_n": 30,
+      "faithfulness_lt1": [
+        "G-10",
+        "G-25",
+        "G-28",
+        "G-29"
+      ],
+      "correctitud": 0.95,
+      "correctas": 28,
+      "parciales": [
+        "G-29"
+      ],
+      "incorrectas": [
+        "G-10"
+      ],
+      "hechos_clave": 0.9761904761904762,
+      "hechos_faltan": [
+        "G-25"
+      ],
+      "citas_pertinentes": 0.9916666666666667,
+      "abstencion_correcta": [
+        5,
+        6
+      ],
+      "no_se_abstuvo": [
+        "G-34"
+      ],
+      "abstencion_indebida": [],
+      "juez_ilegible": [],
+      "validation_retries": 0,
+      "llamadas_citas_invalidas": 0,
+      "llamadas_schema_invalido": 0,
+      "latencias": {
+        "retrieval": {
+          "p50": 0.003,
+          "p95": 0.003
+        },
+        "generation": {
+          "p50": 1.712,
+          "p95": 4.535
+        },
+        "total": {
+          "p50": 1.718,
+          "p95": 4.542
+        }
+      },
+      "gen_cost_usd_por_consulta": 0.0006238416666666667,
+      "judge_cost_usd_total": 0.0185486,
+      "gen_cost_usd_total": 0.0224583,
+      "modelos": [
+        "gemini:gemini-3.5-flash-lite"
+      ],
+      "diagnostico": {
+        "funciona": [
+          "G-01",
+          "G-02",
+          "G-03",
+          "G-04",
+          "G-05",
+          "G-06",
+          "G-07",
+          "G-08",
+          "G-09",
+          "G-11",
+          "G-12",
+          "G-13",
+          "G-14",
+          "G-15",
+          "G-16",
+          "G-17",
+          "G-18",
+          "G-19",
+          "G-20",
+          "G-21",
+          "G-22",
+          "G-23",
+          "G-24",
+          "G-26",
+          "G-27",
+          "G-30"
+        ],
+        "generacion_agrega": [
+          "G-10",
+          "G-25",
+          "G-28",
+          "G-29"
+        ]
+      },
+      "por_tipo": {
+        "cruza_documentos": {
+          "n": 5,
+          "correctitud": 1.0,
+          "faithfulness": 0.95
+        },
+        "hard_negative": {
+          "n": 5,
+          "correctitud": 0.9,
+          "faithfulness": 0.8333333333333334
+        },
+        "parafrasis": {
+          "n": 7,
+          "correctitud": 0.8571428571428571,
+          "faithfulness": 0.9642857142857143
+        },
+        "simple": {
+          "n": 8,
+          "correctitud": 1.0,
+          "faithfulness": 1.0
+        },
+        "termino_exacto": {
+          "n": 5,
+          "correctitud": 1.0,
+          "faithfulness": 1.0
+        }
+      }
+    }
+  },
+  "comparacion": {
+    "correctitud": {
+      "diferencia": 0.0,
+      "diferencia_preguntas": 0.0,
+      "ic95": [
+        -0.06666666666666667,
+        0.08333333333333333
+      ],
+      "mejoran": 1,
+      "empeoran": 2,
+      "n": 30,
+      "ruido": true
+    },
+    "faithfulness": {
+      "diferencia": -0.030555555555555555,
+      "diferencia_preguntas": -0.9166666666666666,
+      "ic95": [
+        -0.09166666666666666,
+        0.025
+      ],
+      "mejoran": 3,
+      "empeoran": 3,
+      "n": 30,
+      "ruido": true
+    }
+  },
+  "detalle": {
+    "fijo": {
+      "G-01": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-02": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-03": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-04": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          2,
+          2
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-05": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 0.5,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-06": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-07": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-08": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-09": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          2,
+          2
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-10": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-11": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          2,
+          2
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-12": {
+        "recall": 1.0,
+        "faithfulness": 0.5,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "generacion_agrega",
+        "juez_ilegible": []
+      },
+      "G-13": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-14": {
+        "recall": 1.0,
+        "faithfulness": 0.5,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "generacion_agrega",
+        "juez_ilegible": []
+      },
+      "G-15": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-16": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-17": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-18": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          2,
+          2
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 0.5,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-19": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          2,
+          2
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-20": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-21": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          3
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-22": {
+        "recall": 0.6666666666666666,
+        "faithfulness": 1.0,
+        "correctitud": 0.5,
+        "hechos": [
+          1,
+          2
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "retrieval",
+        "juez_ilegible": []
+      },
+      "G-23": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          3,
+          3
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-24": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-25": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          3,
+          3
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-26": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-27": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-28": {
+        "recall": 1.0,
+        "faithfulness": 0.5,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "generacion_agrega",
+        "juez_ilegible": []
+      },
+      "G-29": {
+        "recall": 1.0,
+        "faithfulness": 0.75,
+        "correctitud": 0.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "generacion_agrega",
+        "juez_ilegible": []
+      },
+      "G-30": {
+        "recall": 1.0,
+        "faithfulness": 0.5,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "generacion_agrega",
+        "juez_ilegible": []
+      },
+      "G-31": {
+        "abstencion_correcta": true,
+        "faithfulness": null
+      },
+      "G-32": {
+        "abstencion_correcta": true,
+        "faithfulness": null
+      },
+      "G-33": {
+        "abstencion_correcta": true,
+        "faithfulness": null
+      },
+      "G-34": {
+        "abstencion_correcta": true,
+        "faithfulness": null
+      },
+      "G-35": {
+        "abstencion_correcta": true,
+        "faithfulness": null
+      },
+      "G-36": {
+        "abstencion_correcta": true,
+        "faithfulness": null
+      }
+    },
+    "seccion": {
+      "G-01": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-02": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-03": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-04": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          2,
+          2
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-05": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-06": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-07": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-08": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-09": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          2,
+          2
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-10": {
+        "recall": 1.0,
+        "faithfulness": 0.75,
+        "correctitud": 0.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "generacion_agrega",
+        "juez_ilegible": []
+      },
+      "G-11": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          2,
+          2
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-12": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-13": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-14": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-15": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-16": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-17": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-18": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          2,
+          2
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-19": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          2,
+          2
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-20": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-21": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          3,
+          3
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-22": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          2,
+          2
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-23": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          3,
+          3
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-24": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-25": {
+        "recall": 1.0,
+        "faithfulness": 0.75,
+        "correctitud": 1.0,
+        "hechos": [
+          2,
+          3
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 0.75,
+        "diagnostico": "generacion_agrega",
+        "juez_ilegible": []
+      },
+      "G-26": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-27": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-28": {
+        "recall": 1.0,
+        "faithfulness": 0.5,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "generacion_agrega",
+        "juez_ilegible": []
+      },
+      "G-29": {
+        "recall": 1.0,
+        "faithfulness": 0.6666666666666666,
+        "correctitud": 0.5,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "generacion_agrega",
+        "juez_ilegible": []
+      },
+      "G-30": {
+        "recall": 1.0,
+        "faithfulness": 1.0,
+        "correctitud": 1.0,
+        "hechos": [
+          1,
+          1
+        ],
+        "abstencion_indebida": false,
+        "citas_pertinentes": 1.0,
+        "diagnostico": "funciona",
+        "juez_ilegible": []
+      },
+      "G-31": {
+        "abstencion_correcta": true,
+        "faithfulness": null
+      },
+      "G-32": {
+        "abstencion_correcta": true,
+        "faithfulness": null
+      },
+      "G-33": {
+        "abstencion_correcta": true,
+        "faithfulness": null
+      },
+      "G-34": {
+        "abstencion_correcta": false,
+        "faithfulness": 1.0
+      },
+      "G-35": {
+        "abstencion_correcta": true,
+        "faithfulness": null
+      },
+      "G-36": {
+        "abstencion_correcta": true,
+        "faithfulness": null
+      }
+    }
+  },
+  "hipotesis": [
+    "H1 (faithfulness ≥ 0,90 en seccion): 0.956 → se cumple",
+    "H2 (abstención correcta 6/6 e indebida ≤ 1/30): 5/6 y 0/30 → NO se cumple",
+    "H4 (hechos clave ≥ 90 % en seccion): 97.6% → se cumple",
+    "H3 (fijo responde peor G-22 y la falla es de retrieval): fijo: recall 0.67, corr 0.5, faith 1.0, retrieval; seccion: recall 1.00, corr 1.0, faith 1.0, funciona",
+    "H5 (G-28 es falla de generación): fijo: recall 1.00, corr 1.0, faith 0.5, generacion_agrega; seccion: recall 1.00, corr 1.0, faith 0.5, generacion_agrega"
+  ]
+}
