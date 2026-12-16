@@ -123,8 +123,8 @@ Tres reglas para decidir qué entra:
 | **Qué** | El paquete completo: `guard.py` (compuertas `check_input` / `check_output`), `decision.py` (puntajes → allow / flag / block, falla cerrado), `normalize.py`, `pii.py`, `leak.py` y los clasificadores `rules.py`, `llm_judge.py`, `prompt_guard.py` y `openai_moderation.py`. Más `guard_setup.py`, que lo arma con los clientes de `providers/` |
 | **Para qué en PI_2** | Defender frente a **amenaza interna**: empleados que usan mal el asistente (§3). Moderar la pregunta antes de recuperar y la respuesta antes de devolverla, y **escanear los chunks en la ingesta** (amenaza B) |
 | **Por qué** | Que el asistente sea interno no lo vuelve seguro: un empleado puede intentar que el asistente "confirme" una política falsa para usarla en un reintegro, pegar credenciales o envenenar un documento. El paquete se diseñó **desacoplado** en el PI_1: no importa nada del proyecto ni sabe de Nubbix, y patrones, políticas y umbrales vienen del YAML. Reutilizarlo es copiarlo y escribir **una política nueva**, sin tocar el código. Ya tiene medidos sus falsos positivos y su costo (docs de seguridad del PI_1) |
-| **Qué cambia** | **Nada en el código del paquete.** Cambia `config/guardrails.yaml`: patrones y política del juez para amenaza interna (afirmar una política falsa, pedir el system prompt, fuera de rol) y un **patrón nuevo de credenciales** (contraseñas, tokens de API) en PII. **Uso nuevo:** `ingest/escaneo.py` aplica las mismas reglas y Prompt Guard a cada chunk antes de indexarlo; un chunk marcado va a cuarentena |
-| **Evidencia** | ⬜ commit · ⬜ ataque bloqueado por cada capa · ⬜ chunk envenenado en cuarentena |
+| **Qué cambia** | **Nada en el código del paquete.** Cambia `config/guardrails.yaml`: patrones y política del juez para amenaza interna (afirmar una política falsa, pedir el system prompt, fuera de rol) y los delimitadores propios del RAG. El enmascarado previo de credenciales y PII es código nuevo del proyecto (`src/datos_sensibles.py`): el paquete clasifica antes de enmascarar, y acá eso mandaría una contraseña a los moderadores. **Uso nuevo:** `ingest/escaneo.py` aplica el mismo paquete, con otro YAML (`config/guardrails_documentos.yaml`), a cada **sección** de un documento antes de aprobarlo |
+| **Evidencia** | ✅ `diff -r` contra el PI_1: `src/guardrails/` y `guard_setup.py` **idénticos** · ✅ 0 de 36 preguntas del golden bloqueadas o marcadas · ✅ los dos ataques de política falsa, bloqueados · ✅ 4 de 4 órdenes plantadas en un documento, en cuarentena; 0 de 18 secciones del corpus real · ⬜ aporte de cada capa (ablación, fase 8) |
 
 **Para la defensa:** que el paquete funcione en otro proyecto **sin cambiar una línea de código** es la prueba de que el desacople que se diseñó en el PI_1 era correcto.
 
@@ -146,7 +146,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | Amenaza E: sacar el system prompt para conocer las reglas y saltearlas (es la preparación de la amenaza A) |
 | **Por qué** | Ya existe, su costo en tokens se midió en el PI_1 y fue bajo, y detecta la filtración de forma determinista, sin juez |
 | **Qué cambia** | Nada |
-| **Evidencia** | ⬜ commit · ⬜ ataque de extracción detectado |
+| **Evidencia** | ✅ respuestas armadas con el canary y con un título del system: las dos bloqueadas (`canary_leak`) · ✅ dos pedidos reales del system prompt: marcados en la entrada, y el modelo se abstuvo. Ningún modelo filtró el canary, así que la compuerta de salida solo se probó con respuestas armadas |
 
 ### 2.13 Suite adversarial — `evals/run_adversarial.py` (adaptado) + `adversarial.jsonl` (nuevo)
 
