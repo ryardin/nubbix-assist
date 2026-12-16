@@ -38,6 +38,7 @@ EXIT_CONFIG = 78          # EX_CONFIG
 # atrapa acá para mostrar un mensaje claro en lugar de un traceback (PI_1).
 try:
     from src import config, metrics
+    from src.guard_setup import build_guardrails
     from src.pipeline import (
         ConsultaInvalidaError,
         ContratoInvalidoError,
@@ -79,6 +80,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--provider", choices=list(config.PROVIDERS),
                         help="Usar solo este proveedor, sin failover. "
                              f"Por defecto se prueban en orden: {', '.join(config.PROVIDER_ORDER)}.")
+    parser.add_argument("--sin-guardrails", action="store_true",
+                        help="Apaga las compuertas de seguridad (solo para pruebas).")
     parser.add_argument("-v", "--verbose", action="store_true",
                         help="Más detalle en stderr (proveedor usado, reintentos, tiempos).")
     return parser.parse_args(argv)
@@ -150,7 +153,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         question = read_question(args)
         providers = [args.provider] if args.provider else None
-        result = run(question, strategy=args.strategy, mode=args.mode, top_k=args.top_k, providers=providers)
+        guard = None if args.sin_guardrails else build_guardrails()
+        result = run(question, strategy=args.strategy, mode=args.mode, top_k=args.top_k, providers=providers,
+                     guard=guard)
     except KeyboardInterrupt:
         print("interrumpido", file=sys.stderr)
         return 130
@@ -179,7 +184,8 @@ def main(argv: list[str] | None = None) -> int:
                 "seg=%.2f (retrieval %.2f · generación %.2f)",
                 args.strategy, result.provider, result.validation_retries, len(result.calls),
                 len(result.output.chunks_related), result.abstained, result.latency_s,
-                result.retrieval.latency_s, result.generation_latency_s)
+                result.retrieval.latency_s if result.retrieval else 0.0,   # None si bloqueó la entrada
+                result.generation_latency_s)
     return EXIT_OK
 
 

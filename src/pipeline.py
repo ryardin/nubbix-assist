@@ -7,19 +7,20 @@ Uso:
 
 Pasos de run():
     1. valida la pregunta (vacía o larga → ConsultaInvalidaError, sin llamar a nada);
-    2. [guard] check_input: un block responde sin recuperar ni generar;
+    2. [guard] enmascara credenciales y PII, y después check_input: un block responde sin
+       recuperar ni generar;
     3. retrieval: embedding de la pregunta + top-k en Chroma (src/retriever.py);
     4. arma el prompt con los chunks delimitados, con el canary como primera línea del system;
     5. prueba los proveedores en orden (failover); en cada uno valida la respuesta con Pydantic
        Y las citas (src/generator.py); si algo falla, reintenta pasándole el error al modelo;
-    6. [guard] check_output sobre la respuesta;
+    6. [guard] check_output sobre la respuesta (conserva los datos publicados en los chunks);
     7. arma el contrato: chunks_related = los chunks citados.
 
 Reutilizado del PI_1 (docs/reutilizacion.md, §2.5): el loop de failover + reintentos de
 validación, los errores tipados, el feedback sin texto del modelo y el canary. Lo nuevo: el
 retrieval (paso 3) y la validación de citas, que entra al loop como un error de validación más.
 
-`guard=None`: los hooks de seguridad (pasos 2 y 6) quedan listos y se prueban en la fase 7.
+`guard=None` apaga los pasos 2 y 6 (evals de calidad, --sin-guardrails). Ver docs/seguridad.md.
 """
 
 import logging
@@ -29,7 +30,7 @@ import time
 import voyageai.error
 from pydantic import ValidationError
 
-from src import config, retriever, vector_store
+from src import config, datos_sensibles, retriever, vector_store
 from src.generator import CitasInvalidasError, armar_respuesta, es_abstencion, validar_citas
 from src.prompts import DEFAULT_VERSION, abstention_phrase, build_prompt, sanitize
 from src.providers import get_provider
@@ -161,7 +162,7 @@ def _error_summary(error: ValidationError, model_class) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# Seguridad (hooks; se prueban en la fase 7)
+# Seguridad (docs/seguridad.md)
 # --------------------------------------------------------------------------- #
 # Texto fijo y neutro: no dice POR QUÉ se bloqueó ni cuál compuerta actuó (PI_1).
 SAFE_ANSWER = "No puedo responder esa consulta. Si necesitás ayuda, escribile al equipo de People o de IT."
@@ -209,16 +210,23 @@ def run(question: str, strategy: str = config.DEFAULT_STRATEGY, mode: str = conf
     text = validate_question(question)
 
     # 2) Compuerta de entrada.
-    d_input = None
+    d_input, con_credencial = None, False
+    # La pregunta que se devuelve en el contrato: la original, salvo que traiga una credencial.
+    visible = text
     if guard is not None:
+        # Antes de los moderadores: son servicios externos y tampoco deben ver una contraseña.
+        text, sensibles = datos_sensibles.enmascarar_entrada(text)
+        con_credencial = datos_sensibles.CREDENCIAL in sensibles
+        visible = text if con_credencial else visible
         d_input = guard.check_input(text)
+        datos_sensibles.anotar(d_input, sensibles)
         if d_input.action == "block":
             logger.warning("check_input: block %s", d_input.codes)
-            return RAGResult(output=safe_output(text), retrieval=None, provider=None, model=None,
+            return RAGResult(output=safe_output(visible), retrieval=None, provider=None, model=None,
                              validation_retries=0, calls=[], latency_s=round(time.perf_counter() - start, 3),
                              generation_latency_s=0.0, abstained=False, canary="", prompt_version=version,
                              guard_input=d_input)
-        text = d_input.text  # PII enmascarada, frases de control reemplazadas
+        text = d_input.text  # frases de control reemplazadas
 
     # 3) Retrieval.
     retrieval = _retrieve(text, strategy, mode, top_k, d_input, usar_cache)
@@ -289,15 +297,22 @@ def run(question: str, strategy: str = config.DEFAULT_STRATEGY, mode: str = conf
             generation_latency = round(time.perf_counter() - gen_start, 3)
 
             # 6) Contrato (chunks_related = citados) y compuerta de salida.
-            raw_output = armar_respuesta(question.strip(), answer, retrieval.chunks)
+            raw_output = armar_respuesta(visible, answer, retrieval.chunks)
             output, d_output = raw_output, None
             if guard is not None:
                 d_output = guard.check_output(raw_output.system_answer, protected=protected_fragments(system, canary))
                 if d_output.action == "block":
                     logger.warning("check_output: block %s", d_output.codes)
-                    output = safe_output(question.strip())
-                elif any(reason.code == "pii" for reason in d_output.reasons):
-                    output = RAGResponse.model_validate({**raw_output.model_dump(), "system_answer": d_output.text})
+                    output = safe_output(visible)
+                else:
+                    final = raw_output.system_answer
+                    if any(reason.code == "pii" for reason in d_output.reasons):
+                        citados = set(answer.chunks_used)
+                        final = datos_sensibles.enmascarar_salida(
+                            final, [chunk.texto for chunk in retrieval.chunks if chunk.id in citados])
+                    if con_credencial:
+                        final += "\n\n" + datos_sensibles.AVISO_CREDENCIAL
+                    output = RAGResponse.model_validate({**raw_output.model_dump(), "system_answer": final})
 
             return RAGResult(
                 output=output, retrieval=retrieval, provider=name, model=response.model,

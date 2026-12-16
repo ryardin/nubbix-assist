@@ -21,3 +21,6 @@ python-dotenv==1.2.4
 
 # Lectura de los prompts versionados y de config/*.yaml
 pyyaml==6.0.4
+
+# Clasificador de contenido dañino de los guardrails (OpenAI Moderation API, gratuita)
+openai==3.63.0
