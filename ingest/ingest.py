@@ -9,6 +9,9 @@ Uso:
     python -m ingest.ingest --strategy all
     python -m ingest.ingest --strategy fijo --tamanio 150 --overlap 30
 
+Solo se indexan documentos aprobados (ingest/aprobacion.py): si uno cambió, frena con código 65 y
+queda el índice anterior. Si hay secciones en cuarentena, indexa el resto y termina con 3.
+
 Cada corrida borra y recrea la colección de esa configuración (corre de cero). El resumen va
 por stdout en JSON; los logs, por stderr.
 """
@@ -19,11 +22,14 @@ import logging
 import sys
 import time
 
-from ingest import chunking
+from ingest import aprobacion, chunking
 from ingest.loader import cargar_corpus
 from src import config, embeddings, metrics, vector_store
 
 logger = logging.getLogger("ingest")
+
+EXIT_CUARENTENA = 3       # Se indexó, pero faltan secciones
+EXIT_NO_APROBADO = 65     # EX_DATAERR: no se indexó nada
 
 
 def ingestar(estrategia: str, *, tamanio: int, overlap: int, max_tokens: int) -> dict:
@@ -32,7 +38,7 @@ def ingestar(estrategia: str, *, tamanio: int, overlap: int, max_tokens: int) ->
     params = {"tamanio": tamanio, "overlap": overlap, "max_tokens": max_tokens}
     strategy_id = chunking.strategy_id(estrategia, **params)
 
-    docs = cargar_corpus()
+    docs, cuarentena = aprobacion.verificar(cargar_corpus())
     chunks = chunking.chunkear(docs, estrategia, **params)
     ids = [c.id for c in chunks]
     if len(set(ids)) != len(ids):
@@ -54,6 +60,7 @@ def ingestar(estrategia: str, *, tamanio: int, overlap: int, max_tokens: int) ->
     return {
         **vector_store.info(coleccion),
         "documentos": {d.source: d.hash for d in docs},
+        "cuarentena": cuarentena,
         "tokens_embeddings": resultado.tokens,
         "costo_usd_lista": costo,
         "latencia_embeddings_s": resultado.latency_s,
@@ -81,7 +88,13 @@ def main() -> int:
     except config.ConfigError as error:
         print(f"Error de configuración: {error}", file=sys.stderr)
         return 78
+    except aprobacion.NoAprobadoError as error:
+        print(f"Ingesta frenada: {error}", file=sys.stderr)
+        return EXIT_NO_APROBADO
     print(json.dumps(resumenes, ensure_ascii=False, indent=2))
+    if any(r["cuarentena"] for r in resumenes):
+        print("Aviso: hay secciones en cuarentena, que no se indexaron (ver 'cuarentena').", file=sys.stderr)
+        return EXIT_CUARENTENA
     return 0
 
 
