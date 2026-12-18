@@ -21,8 +21,8 @@ from src.guardrails.decision import ALLOW, UNAVAILABLE
 
 ENCABEZADO = -1     # "índice" del texto anterior a la primera sección
 
-# Groq admite 10 pedidos por minuto a Prompt Guard en el nivel gratuito (medido el 2026-12-16) y el
-# corpus tiene 21 partes: si un clasificador no responde, se espera y se repite esa parte.
+# Los moderadores tienen límites por minuto en el nivel gratuito (Prompt Guard, hoy desactivado, admitía
+# 10) y el corpus tiene 21 partes: si un clasificador no responde, se espera y se repite esa parte.
 INTENTOS = 3
 ESPERA_S = 30
 

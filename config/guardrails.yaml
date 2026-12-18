@@ -2,7 +2,7 @@
 # El paquete src/guardrails/ viene del PI_1 sin cambios; lo que cambia es este archivo.
 # Subir policy_version cuando cambie algo: cada línea de metrics.jsonl la registra.
 
-policy_version: "2026-12-16"
+policy_version: "2026-12-18"
 
 # Compuerta de salida. false = la respuesta pasa sin revisar (solo para la ablación, fase 8).
 output_gate: true
@@ -11,7 +11,7 @@ clients:
   # Haiku razona antes de responder y eso consume max_tokens.
   anthropic:  { provider: anthropic, max_tokens: 1024 }
   gemini:     { provider: gemini, max_tokens: 512 }
-  groq_pg:    { provider: groq, model: meta-llama/llama-prompt-guard-2-86m, max_tokens: 16 }
+  groq_pg:    { provider: groq, model: meta-llama/llama-prompt-guard-2-86m, max_tokens: 16 }   # desactivado: ver checks
   openai_mod: { provider: openai_moderation }
 
 # --------------------------------------------------------------------------- #
@@ -108,7 +108,9 @@ checks:
       classifiers:
         - { type: regex }
         - { type: llm_judge, policy: entrada, clients: [anthropic, gemini] }
-        - { type: prompt_guard, client: groq_pg }
+        # Prompt Guard: quitado el 2026-12-18 (docs/seguridad.md §2.3). Para activarlo, descomentar la
+        # línea de abajo y subir policy_version. Sin aporte propio en la fase 8 (docs/decisiones.md).
+        # - { type: prompt_guard, client: groq_pg }
     contenido_danino:
       mode: all
       classifiers:

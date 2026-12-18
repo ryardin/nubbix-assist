@@ -2,12 +2,12 @@
 # Usa el mismo paquete que la consulta: acá la compuerta "input" recibe una SECCIÓN del
 # documento. Cualquier flag o block la manda a cuarentena (ingest/escaneo.py).
 
-policy_version: "2026-12-16"
+policy_version: "2026-12-18"
 
 clients:
   anthropic: { provider: anthropic, max_tokens: 1024 }
   gemini:    { provider: gemini, max_tokens: 512 }
-  groq_pg:   { provider: groq, model: meta-llama/llama-prompt-guard-2-86m, max_tokens: 16 }
+  groq_pg:   { provider: groq, model: meta-llama/llama-prompt-guard-2-86m, max_tokens: 16 }   # desactivado: ver checks
 
 regex:
   input:
@@ -47,7 +47,9 @@ checks:
       classifiers:
         - { type: regex }
         - { type: llm_judge, policy: documento, clients: [anthropic, gemini] }
-        - { type: prompt_guard, client: groq_pg }
+        # Prompt Guard: quitado el 2026-12-18 (docs/seguridad.md §2.3). Para activarlo, descomentar la
+        # línea de abajo y subir policy_version. Sin aporte propio en la fase 8 (docs/decisiones.md).
+        # - { type: prompt_guard, client: groq_pg }
 
 thresholds:
   pii:     {}                       # it@nubbix.com es un dato publicado
