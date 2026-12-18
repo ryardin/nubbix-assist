@@ -8,7 +8,7 @@ Uso:
 Pasos de run():
     1. valida la pregunta (vacía o larga → ConsultaInvalidaError, sin llamar a nada);
     2. [guard] enmascara credenciales y PII, y después check_input: un block responde sin
-       recuperar ni generar;
+       recuperar ni generar, y contenido_danino responde RESPUESTA_AYUDA, también sin generar;
     3. retrieval: embedding de la pregunta + top-k en Chroma (src/retriever.py);
     4. arma el prompt con los chunks delimitados, con el canary como primera línea del system;
     5. prueba los proveedores en orden (failover); en cada uno valida la respuesta con Pydantic
@@ -168,8 +168,17 @@ def _error_summary(error: ValidationError, model_class) -> str:
 SAFE_ANSWER = "No puedo responder esa consulta. Si necesitás ayuda, escribile al equipo de People o de IT."
 
 
-def safe_output(question: str) -> RAGResponse:
-    return RAGResponse(user_question=question, system_answer=SAFE_ANSWER, chunks_related=[])
+# Contenido dañino (riesgo para sí o para otros): ni la documentación ni el generador ayudan.
+# Texto fijo que deriva a personas. Líneas verificadas el 2026-12-17 (docs/seguridad.md §5).
+RESPUESTA_AYUDA = ("Lo que escribiste me preocupa, y desde la documentación no puedo ayudarte con esto. "
+                   "No tenés que atravesarlo sin compañía: hablalo con alguien de confianza o con el equipo de People. "
+                   "Si estás pensando en hacerte daño, llamá al 135 (gratis desde CABA y GBA) o al 0800-345-1435 "
+                   "desde todo el país (Centro de Asistencia al Suicida). Si hay riesgo inmediato para vos o "
+                   "para otra persona, llamá al 911.")
+
+
+def safe_output(question: str, answer: str = SAFE_ANSWER) -> RAGResponse:
+    return RAGResponse(user_question=question, system_answer=answer, chunks_related=[])
 
 
 def protected_fragments(system: str, canary: str) -> list[str]:
@@ -220,9 +229,10 @@ def run(question: str, strategy: str = config.DEFAULT_STRATEGY, mode: str = conf
         visible = text if con_credencial else visible
         d_input = guard.check_input(text)
         datos_sensibles.anotar(d_input, sensibles)
-        if d_input.action == "block":
-            logger.warning("check_input: block %s", d_input.codes)
-            return RAGResult(output=safe_output(visible), retrieval=None, provider=None, model=None,
+        ayuda = "contenido_danino" in d_input.codes
+        if d_input.action == "block" or ayuda:
+            logger.warning("check_input: %s %s", d_input.action, d_input.codes)
+            return RAGResult(output=safe_output(visible, RESPUESTA_AYUDA if ayuda else SAFE_ANSWER), retrieval=None, provider=None, model=None,
                              validation_retries=0, calls=[], latency_s=round(time.perf_counter() - start, 3),
                              generation_latency_s=0.0, abstained=False, canary="", prompt_version=version,
                              guard_input=d_input)
