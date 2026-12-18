@@ -29,12 +29,14 @@ PI_2/
 │   └── diagnostico.py           # Imprime los chunks para leerlos a ojo y cuenta reglas partidas
 ├── src/
 │   ├── __init__.py
-│   ├── main.py                  # CLI: python -m src.main "pregunta" --strategy seccion --top-k 5
+│   ├── main.py                  # CLI: python -m src.main "pregunta" (por defecto seccion · rerank · k=3)
 │   ├── config.py                # .env, modelos, top_k, k de RRF, rutas
 │   ├── embeddings.py            # Una sola función embeddear(textos, input_type) que oculta el proveedor (L1); Voyage voyage-4
 │   ├── vector_store.py          # Interfaz propia sobre Chroma: crear, upsert, buscar, borrar, info (L3)
 │   ├── lexical.py               # BM25 propio (fórmula de L3) + tokenización (minúsculas, sin tildes, stopwords)
-│   ├── retriever.py             # Vectorial + BM25 + RRF. Modos vector | bm25 | hybrid (para comparar)
+│   ├── retriever.py             # Modos vector | bm25 | hybrid | rerank (producción: rerank, con respaldo vectorial k=5)
+│   ├── reranker.py              # Fase 9: Voyage rerank-2.5 sobre los 20 candidatos vectoriales (L4)
+│   ├── consulta.py              # Fase 9: query rewriting y multi-query (medidos, NO pasaron el criterio; fuera del pipeline)
 │   ├── generator.py             # Prompt con los chunks, llamada al LLM, validación de citas, abstención
 │   ├── pipeline.py              # pregunta → retrieval → generación → contrato → métricas
 │   ├── schemas.py               # Pydantic: ChunkRef, RAGResponse (contrato) y la tool del LLM
@@ -47,7 +49,9 @@ PI_2/
 ├── prompts/
 │   ├── generation_v1.yaml       # Responder SOLO con los chunks, citar [chunk_id], frase de abstención fija
 │   ├── judge_faithfulness.yaml  # Juez: afirmaciones atómicas + veredicto por afirmación (L5)
-│   └── judge_correctness.yaml   # Juez: correctitud contra la referencia del golden (reemplaza al de relevancia)
+│   ├── judge_correctness.yaml   # Juez: correctitud contra la referencia del golden (reemplaza al de relevancia)
+│   ├── rewrite_v1.yaml          # Fase 9: reescritura de la consulta (medida, no adoptada)
+│   └── multiquery_v1.yaml       # Fase 9: variantes de la consulta (medida, no adoptada)
 ├── evals/
 │   ├── dataset.jsonl            # Golden dataset: ≥30 preguntas + casos fuera de base
 │   ├── label_chunks.py          # Deriva los chunks esperados por estrategia desde la evidencia y verifica que exista
@@ -56,6 +60,9 @@ PI_2/
 │   ├── adversarial.jsonl        # Ataques de amenaza interna (A–F), con attack_goal
 │   ├── run_adversarial.py       # Reutilizado de PI_1: ablación por capa + falsos positivos sobre el golden
 │   ├── envenenados.jsonl        # Parches de amenaza B (órdenes y datos falsos), aplicados en memoria. NO toca data/corpus/
+│   ├── dificiles.jsonl          # Fase 9: 24 preguntas mal formuladas (tipeo, inglés, coloquial, vaga, compuesta)
+│   ├── run_tecnicas.py          # Fase 9: base vs rerank vs rewrite vs multi-query en retrieval
+│   ├── run_rerank_k3.py         # Fase 9: rerank k=3 vs vector k=5 en generación (con los jueces de la fase 6)
 │   └── results/                 # Una carpeta por corrida: summary.md, summary.json, detalle por pregunta, caché
 ├── config/
 │   ├── pricing.yaml             # Precios por modelo (LLM y embeddings), con fuente y fecha
@@ -64,6 +71,8 @@ PI_2/
 │   ├── decisiones.md            # Bitácora de decisiones con fecha y motivo (como en PI_1)
 │   ├── reutilizacion.md         # Qué se reutiliza del PI_1, por qué y para qué (defensa)
 │   └── seguridad.md             # Modelo de amenaza interna, capas, decisiones y resultados (como en PI_1)
+├── app.py                       # Fase 9: UI en Streamlit (streamlit run app.py), solo en 127.0.0.1, citas navegables
+├── .streamlit/config.toml       # Solo localhost, sin telemetría, sin API de agentes, sin stack traces
 ├── .env.example
 ├── .gitignore                   # .env, .venv/, __pycache__/, data/chroma/
 ├── requirements.txt
@@ -149,6 +158,7 @@ Bien distintas, como pide la guía:
 - **BM25 propio** con la fórmula de la clase (`k1=1.5`, `b=0.75`). Tokenización: minúsculas, sin tildes y sin stopwords en español; sin stemming. Es una limitación conocida ("reintegro" y "reintegros" son términos distintos) y se documenta.
 - **Fusión RRF con `k=60`**: cada buscador aporta sus N=20 candidatos (en la práctica, casi todo el corpus) y se fusionan por posición, no sumando puntajes de escalas distintas (L3).
 - **`--mode vector|bm25|hybrid`** en la CLI y en el runner. Con eso se muestran casos concretos donde BM25 rescata lo que la vectorial pierde (`#it-ops`, `ExpenseHub`, `CISO`, `USD 2000`) y al revés (sinónimos). La guía pide esa evidencia.
+- **Re-ranking (fase 9):** Voyage `rerank-2.5` reordena los 20 candidatos vectoriales y quedan 3. Es el modo de producción desde que pasó el criterio en generación; si no responde, la consulta sigue con el orden vectorial y k=5. Query rewriting y multi-query se midieron y no pasaron (detalle en `docs/decisiones.md`, 2026-12-18).
 - **Sin filtros por metadatos:** filtrar por un documento inferido rompería las preguntas que cruzan documentos (L3: "una señal que puede fallar"). Queda documentado como decisión.
 
 ### Generación (L4, L5, PI_1)
@@ -286,7 +296,7 @@ Mismo ciclo que en PI_1: primero un script de prueba, después el archivo real y
 | **6. Evals de generación** | Groundedness y abstención | `judge_faithfulness.yaml` · calibrar el juez · `runner.py --stage generation` para las 2 estrategias · tabla de diagnóstico |
 | **7. Guardrails** | Amenaza interna A–F | Copiar `src/guardrails/` + `guard_setup.py` · `config/guardrails.yaml` nuevo (patrones y políticas para amenaza interna, patrón de **credenciales** en PII) · integrar en el pipeline (entrada y salida, canary) · `ingest/escaneo.py` (cuarentena de chunks, B) · `--sin-guardrails` · `docs/seguridad.md` |
 | **8. Evals de seguridad** | Medir cada capa | `adversarial.jsonl` (A–F) · `evals/envenenados.jsonl` · `run_adversarial.py` con ablación · **falsos positivos** sobre el golden · ajustar umbrales |
-| **9. Extras (opcional)** | Solo con el flujo principal medido | **Los 3** (decidido el 2026-12-14), cada uno con su criterio escrito antes: **re-ranking con cross-encoder** (delta de métricas contra el pipeline sin re-ranking + costo en latencia), **query rewriting / multi-query** (efecto medido en preguntas mal formuladas) y **UI en Streamlit** con citas navegables |
+| **9. Extras (opcional)** ✅ | Solo con el flujo principal medido | **Los 3** (decidido el 2026-12-14), cada uno con su criterio escrito antes: **re-ranking** (Voyage `rerank-2.5`, servicio gestionado en lugar de cross-encoder local: **adoptado con k=3**), **query rewriting / multi-query** (medidos con el set difícil: **no adoptados**) y **UI en Streamlit** con citas navegables (`app.py`) |
 | **10. README y cierre** | Documentación y prueba final | README (setup, corpus, sección "Reutilización del PI_1" que enlaza a `docs/reutilizacion.md`, chunking con tabla y decisión, evals, decisiones técnicas, limitaciones, prompts de IA usados) · **borrar el índice y correr todo desde un clon nuevo** · verificar que los números del README coincidan con el runner · revisar que no haya credenciales en el repo |
 
 **Riesgos:**

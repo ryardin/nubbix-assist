@@ -721,6 +721,59 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
   - `pruebas/prueba_rerank_pipeline.py`: 12 de 12. Cubre el modo por defecto real, el respaldo simulado con un `RateLimitError`, el modo `vector` explícito, la línea de métricas y el log sin la pregunta.
   - Una consulta por la CLI con guardrails (D-16): responde bien, cita 3 chunks y el retrieval tarda 0,92 s.
 
+## 2026-12-18 · Fase 9: UI en Streamlit — diseño y criterio (escrito antes de implementar)
+
+- **Origen:** EVALUACION.md pide una "UI mínima (Streamlit o similar) con las citas navegables". El M2 no la cubre: es investigación propia, con las fuentes en `REPASO.md` › Fase 9.
+- **Versión:** `streamlit==1.68.0`, la última en PyPI al 2026-12-18. Se fija en `requirements.txt`, como el resto de las dependencias.
+- **Diseño:**
+  - **`app.py` en la raíz,** que se abre con `streamlit run app.py`. Es una capa de presentación: llama al mismo `pipeline.run` que la CLI, con guardrails, modo y k por defecto (`seccion · rerank · 3`), y usa los mismos errores tipados. No hay lógica de RAG propia.
+  - **Una pregunta y una respuesta, sin chat:** el pipeline no usa turnos anteriores, y una interfaz de chat haría creer que sí.
+  - **Lo que queda en memoria:** solo el último resultado, en `st.session_state`, para no volver a llamar al pipeline cuando la pantalla se redibuja. No hay historial y nada se guarda en disco.
+  - **Métricas:** una línea en `data/metrics.jsonl` igual a la de la CLI, con `source: "ui"`. Lleva el hash de la pregunta, no el texto.
+  - **Citas navegables:** cada `[chunk_id]` de la respuesta se convierte en un número enlazado a su fuente dentro de la página. Cada fuente muestra el documento, la sección, el puntaje del re-ranker y el texto del chunk.
+- **Riesgo propio de la UI:** la CLI devuelve JSON, pero la UI **muestra** texto. Si la respuesta del modelo o el texto de un chunk se mostraran como Markdown o HTML, un documento envenenado o una inyección podrían meter un link o una imagen. Una imagen con una URL externa hace que el navegador la pida sola, y en esa URL puede viajar la pregunta del empleado. Además, Streamlit acepta imágenes en GFM. La regla es que **todo texto que viene del modelo o de los documentos se escapa**, y los únicos enlaces de la página son los que arma la UI, que son internos.
+- **Criterio de aceptación** (cada punto con una prueba; si uno falla, la UI no se entrega):
+  1. **Mismo pipeline:** usa `run` con guardrails y la configuración de producción. Ante un error tipado muestra un mensaje sin detalles técnicos y el `request_id` corto.
+  2. **No guarda preguntas:**
+     - no se cachea nada que dependa de la pregunta (solo los guardrails, con `st.cache_resource`);
+     - después de una consulta, el único archivo que cambia es `metrics.jsonl`, sin el texto de la pregunta.
+  3. **Solo localhost:** escucha únicamente en `127.0.0.1` (se verifica con `netstat`), con esta configuración en `.streamlit/config.toml`:
+
+     | Opción | Valor |
+     |---|---|
+     | `server.address` | `127.0.0.1` |
+     | `server.headless` | `true` |
+     | `browser.gatherUsageStats` | `false` (por defecto manda estadísticas de uso a Streamlit) |
+     | `server.enableAgentApi` | `false` (por defecto ya está apagada, pero si se activa, cualquiera que llegue a la app puede usarla) |
+     | `client.showErrorDetails` | `"none"` |
+     | `client.toolbarMode` | `"minimal"` |
+     | `server.fileWatcherType` | `"none"` |
+     | XSRF y CORS | protecciones activas, como vienen por defecto |
+
+  4. **Salida escapada:** una respuesta simulada con `![x](http://…)`, `<img src=…>` y `[link](http://…)` se muestra como texto literal, tanto en la respuesta como en un chunk. Se verifica con `streamlit.testing.v1.AppTest`.
+  5. **Citas navegables:** cada cita del texto lleva a su fuente; las fuentes son exactamente las de `chunks_related` y en el mismo orden. Se prueba con `AppTest` y con una consulta real en el navegador.
+- **Límite:** la UI no tiene autenticación. Es aceptable porque solo escucha en la propia máquina. Publicarla en una red cambia el modelo de amenazas (la amenaza interna es real): haría falta autenticación y HTTPS, y eso queda fuera del alcance.
+
+## 2026-12-18 · Fase 9: UI en Streamlit — resultados contra el criterio
+
+- **Implementación:** `app.py`, `.streamlit/config.toml` y `streamlit==1.68.0` en `requirements.txt`. `.gitignore` excluye `.streamlit/secrets.toml` por las dudas: la UI no lo usa y las claves siguen en `.env`.
+- **Pruebas:** `pruebas/prueba_ui.py`, con `AppTest`: 9 de 9 simuladas y 10 de 10 con una consulta real usando `--real`, con pipeline, guardrails, Voyage y Gemini.
+
+| Punto del criterio | Resultado |
+|---|---|
+| 1. Mismo pipeline | ✅ `run` con guardrails y la configuración de producción. La consulta real responde "antes del día 25" con la cita como enlace interno. Un `ServicioNoDisponibleError` simulado muestra "El servicio no está disponible…" con el código corto, sin el detalle interno, y la métrica sale con su status y `source: "ui"`. |
+| 2. No guarda preguntas | ✅ con un hallazgo (ver abajo). La línea de métricas y los archivos que cambian no traen el texto de la pregunta, y no se crea `~/.streamlit`. |
+| 3. Solo localhost | ✅ `netstat` muestra `127.0.0.1:8501 LISTENING` y nada en `0.0.0.0`. Desde la IP de red de la máquina no responde. `/_stcore/agent/interact` devuelve 403. |
+| 4. Salida escapada | ✅ La imagen, el `<img>` y el link maliciosos, en la respuesta y en los chunks, quedan como texto literal: se ven, pero no se interpretan. |
+| 5. Citas navegables | ✅ en `AppTest`: `[1]` y `[2]` enlazan a `#fuente-1` y `#fuente-2`, las anclas de las fuentes en el orden de `chunks_related`. ✅ **En el navegador** (revisión del usuario, 2026-12-18): cada cita lleva a su fuente. |
+
+- **Hallazgo (punto 2): Chroma escribe en disco al consultar.** La primera vez que un proceso abre el índice y busca, Chroma reescribe `chroma.sqlite3` y los archivos del índice HNSW, con el mismo tamaño. Las búsquedas siguientes del mismo proceso no escriben nada. Pasa igual con la CLI: es mantenimiento de Chroma, no algo de la UI.
+  - **Se verificó** que no se suma ningún vector (siguen siendo 48 en la tabla `embeddings`) y que ni el texto ni el vector de la pregunta aparecen en ningún archivo (se buscaron los bytes de los primeros 8 floats del vector).
+  - El criterio decía "el único archivo que cambia es `metrics.jsonl`", y no se cumple literalmente. La prueba se cambió por lo que el criterio buscaba proteger: que la pregunta no quede en disco. Queda escrito para que se vea.
+  - **Decisión del usuario:** se acepta así y queda documentado. No se investiga la causa en el código de Chroma; la explicación (Chroma sincroniza y vuelve a grabar el índice cuando lo carga) es una hipótesis que no se verificó.
+  - **Descartado:** poner el índice en solo lectura. Chroma escribe en esa carpeta aunque solo se consulte, así que probablemente fallaría, y agrega complejidad para cuidar algo que ya está cubierto.
+- **Límite:** la UI no tiene autenticación. Publicarla en una red requiere autenticación y HTTPS (amenaza interna).
+
 ## Pendientes de decisión
 
 - Ninguno abierto.

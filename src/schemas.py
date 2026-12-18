@@ -37,7 +37,7 @@ class ChunkRef(BaseModel):
     section: str         # Sección `##` (en `fijo`, donde empieza la ventana)
     strategy: str        # "fijo" | "seccion"
     content: str         # Texto del chunk, tal como lo recibió el LLM
-    score: float         # Puntaje del modo: coseno, BM25 o RRF. ORDENA, no es una probabilidad (L1, L3)
+    score: float         # Puntaje del modo: coseno, BM25, RRF o del re-ranker. ORDENA, no es una probabilidad (L1, L3, L4)
 
 
 class RAGResponse(BaseModel):
