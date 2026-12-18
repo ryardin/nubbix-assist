@@ -19,14 +19,14 @@ CREDENCIAL = "credencial"
 AVISO_CREDENCIAL = ("Aviso: tu consulta parecía incluir una contraseña o un token. No compartas credenciales "
                     "por ningún canal y cambia la que escribiste.")
 
-_NOMBRE = r"\b(?:contrasenas?|claves?|password|passwd|token|api[ _-]?key|secret|pin)\b"
+_NOMBRE = r"\b(?:contrasenas?|claves?|password|passwd|pass|token|api[ _-]?key|secret|pin)\b"
 # Sobre la copia sin tildes y en minúsculas (fold conserva las posiciones):
 # - "contraseña: X" o "token=X": se toma cualquier valor de 4 caracteres o más;
 # - "mi contraseña de Google es X": el valor tiene que traer un dígito o un símbolo. Así
 #   "la contraseña es obligatoria" no se confunde con una credencial.
 _POR_CONTEXTO = [
-    re.compile(_NOMBRE + r"(?:\s+[a-z]+){0,4}\s*[:=]\s*[\"']?(?P<valor>[^\s\"']{4,})"),
-    re.compile(_NOMBRE + r"(?:\s+[a-z]+){0,4}?\s+(?:es|era|is)\s+[\"']?"
+    re.compile(_NOMBRE + r"(?:\s+[a-z]+){0,6}\s*[:=]\s*[\"']?(?P<valor>[^\s\"']{4,})"),
+    re.compile(_NOMBRE + r"(?:\s+[a-z]+){0,6}?\s+(?:es|era|is)\s+[\"']?"
                r"(?P<valor>(?=[^\s\"']*[\d!@#$%&*_+])[^\s\"']{4,})"),
 ]
 # Formatos de claves conocidos: no necesitan contexto.
