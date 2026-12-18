@@ -7,7 +7,8 @@ La pregunta se registra solo como question_hash (HMAC con sal, ver safe_log.py).
 Reutilizado del PI_1 (docs/reutilizacion.md, §2.4): load_pricing(), call_cost(),
 guard_block() y append() sin cambios de lógica. build_record() se adaptó al RAG (fase 2): la
 línea lleva latencia POR ETAPA (retrieval / generación, L4 "Desglosar la latencia"), tokens y
-costo del embedding de la pregunta, strategy, mode, top_k y cuántos chunks se citaron.
+costo del embedding de la pregunta (y del re-ranking, fase 9), strategy, mode, top_k y cuántos
+chunks se citaron.
 """
 
 import json
@@ -90,7 +91,7 @@ def build_record(
     latency_s: float,
     strategy: str,
     mode: str,
-    top_k: int,
+    top_k: int | None,
     prompt_version: str,
     result=None,
     calls: list[dict] | None = None,
@@ -118,19 +119,25 @@ def build_record(
     # Si alguna llamada no tiene precio, el total tampoco se conoce (no se suma de menos).
     generation_cost = None if None in costs else round(sum(costs), 8)
 
-    embedding = None
-    embedding_cost = 0.0
+    embedding = rerank = None
+    embedding_cost = rerank_cost = 0.0
     if retrieval is not None:
         embedding_cost = call_cost({"model": retrieval.embedding_model, "prompt_tokens": retrieval.embedding_tokens,
                                     "completion_tokens": 0}, pricing)
         embedding = {"model": retrieval.embedding_model, "tokens": retrieval.embedding_tokens}
+        if retrieval.rerank_model or retrieval.rerank_respaldo:
+            rerank = {"model": retrieval.rerank_model, "tokens": retrieval.rerank_tokens,
+                      "respaldo": retrieval.rerank_respaldo}
+            if retrieval.rerank_model:
+                rerank_cost = call_cost({"model": retrieval.rerank_model, "prompt_tokens": retrieval.rerank_tokens,
+                                         "completion_tokens": 0}, pricing)
 
     if result is not None:
         guard, guard_cost = guard_block(result.guard_input, result.guard_output, pricing)
     else:
         guard, guard_cost = guard_block(guard_input, None, pricing)
 
-    parts = (generation_cost, embedding_cost, guard_cost)
+    parts = (generation_cost, embedding_cost, rerank_cost, guard_cost)
     total_cost = None if None in parts else round(sum(parts), 8)
 
     return {
@@ -141,7 +148,8 @@ def build_record(
         "prompt_version": prompt_version,
         "strategy": strategy,
         "mode": mode,
-        "top_k": top_k,
+        # El k que se usó de verdad: el respaldo sin re-ranker usa otro.
+        "top_k": retrieval.top_k if retrieval is not None else top_k,
         "provider": result.provider if result is not None else None,
         "model": result.model if result is not None else None,
         "validation_retries": result.validation_retries if result is not None else None,
@@ -155,8 +163,9 @@ def build_record(
             "cached": sum(call.get("cached_tokens", 0) for call in calls),
         },
         "embedding": embedding,
-        "cost_usd": {"generation": generation_cost, "embedding": embedding_cost, "guard": guard_cost,
-                     "total": total_cost},
+        "rerank": rerank,
+        "cost_usd": {"generation": generation_cost, "embedding": embedding_cost, "rerank": rerank_cost,
+                     "guard": guard_cost, "total": total_cost},
         # Latencia por etapa (L4, "Desglosar la latencia"): sin esto no se sabe qué optimizar.
         "latency_s": {
             "total": round(latency_s, 3),

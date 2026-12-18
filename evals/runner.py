@@ -30,6 +30,8 @@ RESULTS_DIR = config.PROJECT_ROOT / "evals" / "results"
 KS = (3, 5)
 BASE = ("seccion", "vector", 5)          # Línea base del "¿es ruido?" (criterio de la fase 5)
 METRICAS = ("precision", "recall", "hit", "rr")
+# La grilla de la fase 5: los tres buscadores. El re-ranker se mide aparte (evals/run_tecnicas.py).
+MODOS = ("vector", "bm25", "hybrid")
 
 
 def log(mensaje: str) -> None:
@@ -59,7 +61,7 @@ def correr_retrieval(preguntas: list[dict], carpeta: Path) -> None:
     embeddings.embeddear_con_cache([p["pregunta"] for p in preguntas], config.EMBEDDING["input_type_query"])
     with (carpeta / "rows.jsonl").open("w", encoding="utf-8", newline="\n") as f:
         for strategy, strategy_id in config.STRATEGIES.items():
-            for mode in config.MODES:
+            for mode in MODOS:
                 log(f"retrieval: {strategy} · {mode}")
                 for p in con_respuesta:
                     inicio = time.perf_counter()
@@ -153,7 +155,7 @@ def decidir(filas: list[dict], resumen: dict) -> dict:
 
     # 1-2. Mejor modo de cada estrategia por recall@5 (desempate: MRR, después vector), y estrategias entre sí.
     orden_modo = {"vector": 0, "hybrid": 1, "bm25": 2}
-    mejor = {s: max(config.MODES, key=lambda m: (g[clave(s, m)]["recall"], g[clave(s, m)]["mrr"], -orden_modo[m]))
+    mejor = {s: max(MODOS, key=lambda m: (g[clave(s, m)]["recall"], g[clave(s, m)]["mrr"], -orden_modo[m]))
              for s in estrategias}
     if len(estrategias) == 2:
         a, b = estrategias
@@ -185,7 +187,7 @@ def decidir(filas: list[dict], resumen: dict) -> dict:
 
     # 3. Modo: hybrid solo si no pierde recall@5 en ningún tipo y mejora recall@5 o MRR más allá del ruido.
     modo = "vector"
-    if "hybrid" in config.MODES:
+    if "hybrid" in MODOS:
         pierde = [t for t in tipos
                   if resumen["por_tipo"][f"{ganadora}|hybrid|5|{t}"]["recall"]
                   < resumen["por_tipo"][f"{ganadora}|vector|5|{t}"]["recall"]]

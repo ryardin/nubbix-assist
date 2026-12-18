@@ -84,19 +84,28 @@ DEFAULT_STRATEGY = "seccion"
 # --------------------------------------------------------------------------- #
 # Retrieval (L3)
 # --------------------------------------------------------------------------- #
-TOP_K = 5             # Chunks que recibe el LLM
+# Chunks que recibe el LLM, según el modo. Fase 9 (docs/decisiones.md, 2026-12-18): con el re-ranker,
+# 3 chunks dan el mismo recall que 5 sin él, y la generación no empeora.
+TOP_K = 3             # Modo rerank (el de producción)
+TOP_K_SIN_RERANK = 5  # Modos vector, bm25 e hybrid, y respaldo si el re-ranker no responde
 CANDIDATES_N = 20     # Candidatos que aporta cada buscador (vectorial y BM25) antes de fusionar
 RRF_K = 60            # Constante de Reciprocal Rank Fusion (valor estándar, L3)
 
-# Fase 9 (L4): técnicas que se miden en evals/run_tecnicas.py. No entran al pipeline hasta que
-# pasen el criterio escrito antes de medir (docs/decisiones.md, 2026-12-18).
-# Re-ranker gestionado de Voyage: reordena los CANDIDATES_N candidatos vectoriales.
+# Fase 9 (L4, docs/decisiones.md, 2026-12-18). Re-ranker gestionado de Voyage: reordena los
+# CANDIDATES_N candidatos vectoriales (modo rerank). Pasó el criterio con k=3 en generación.
 RERANK = {"model": "rerank-2.5"}
-# Query rewriting y multi-query: el LLM barato del failover, con salida JSON por tool calling.
+# Query rewriting y multi-query: medidos en evals/run_tecnicas.py, NO pasaron el criterio y no
+# entran al pipeline. Quedan para volver a medir con consultas reales.
 CONSULTA = {"provider": "gemini", "max_tokens": 512, "variantes": 3}
-MODES = ("vector", "bm25", "hybrid")
-# Fase 5: la híbrida no mejora más allá del ruido sobre la vectorial en seccion; queda vector.
-DEFAULT_MODE = "vector"
+MODES = ("vector", "bm25", "hybrid", "rerank")
+# Fase 5: la híbrida no mejora más allá del ruido sobre la vectorial en seccion.
+# Fase 9: rerank (vectorial + re-ranker, k=3) reemplaza a vector (k=5).
+DEFAULT_MODE = "rerank"
+
+
+def top_k_de(mode: str) -> int:
+    """k por defecto de cada modo."""
+    return TOP_K if mode == "rerank" else TOP_K_SIN_RERANK
 
 
 # --------------------------------------------------------------------------- #

@@ -4,15 +4,24 @@ Tres modos (L3 › Búsqueda híbrida):
 - vector: coseno en Chroma sobre el embedding de la pregunta (paráfrasis).
 - bm25:   BM25 en memoria sobre los mismos chunks (términos exactos y raros). No llama a Voyage.
 - hybrid: los dos rankings de CANDIDATES_N candidatos, fusionados por posición con RRF (k = RRF_K).
+- rerank: los CANDIDATES_N candidatos vectoriales reordenados por el re-ranker de Voyage (L4); se
+          cortan DESPUÉS de reordenar. Es el modo de producción (fase 9). Si el re-ranker no responde,
+          la consulta sigue con el orden vectorial y TOP_K_SIN_RERANK chunks: un re-ranker caído
+          empeora el orden, no deja al empleado sin respuesta.
 
-En todos los modos, `Resultado.similitud` es el puntaje del modo: coseno, BM25 o RRF. Solo ordena;
-los tres viven en escalas distintas y no se comparan entre modos.
+En todos los modos, `Resultado.similitud` es el puntaje del modo: coseno, BM25, RRF o del re-ranker.
+Solo ordena; viven en escalas distintas y no se comparan entre modos.
 """
 
+import logging
 import time
 from dataclasses import dataclass, replace
 
-from src import config, embeddings, lexical, vector_store
+import voyageai
+
+from src import config, embeddings, lexical, reranker, vector_store
+
+logger = logging.getLogger(__name__)
 
 MODES = config.MODES
 
@@ -27,7 +36,10 @@ class Recuperacion:
     top_k: int
     embedding_model: str
     embedding_tokens: int                  # Tokens del embedding de la pregunta (0 en modo bm25)
-    latency_s: float                       # Embedding de la pregunta + búsqueda (+ fusión)
+    latency_s: float                       # Embedding de la pregunta + búsqueda (+ fusión o re-ranking)
+    rerank_model: str | None = None        # Solo modo rerank
+    rerank_tokens: int = 0                 # Lo que factura Voyage por el re-ranking
+    rerank_respaldo: bool = False          # True si el re-ranker no respondió y quedó el orden vectorial
 
 
 def _vectorial(coleccion, pregunta: str, n: int, usar_cache: bool):
@@ -44,18 +56,20 @@ def _lexica(chunks: list[vector_store.Resultado], pregunta: str, n: int) -> list
 
 
 def recuperar(pregunta: str, strategy: str = config.DEFAULT_STRATEGY, mode: str = config.DEFAULT_MODE,
-              top_k: int = config.TOP_K, usar_cache: bool = False) -> Recuperacion:
+              top_k: int | None = None, usar_cache: bool = False) -> Recuperacion:
     """Los `top_k` chunks más relevantes para la pregunta, en la estrategia y el modo indicados.
 
     `strategy`: "fijo" | "seccion" (config.STRATEGIES). Abre el índice verificando que se haya
     construido con el mismo modelo de embeddings (vector_store.abrir).
-    `mode`: "vector" | "bm25" | "hybrid".
+    `mode`: "vector" | "bm25" | "hybrid" | "rerank".
+    `top_k`: por defecto, el del modo (config.top_k_de).
     `usar_cache`: solo evals y pruebas. La CLI nunca lo activa (amenaza D, src/embeddings.py).
     """
     if strategy not in config.STRATEGIES:
         raise config.ConfigError(f"Estrategia desconocida: '{strategy}'. Opciones: {', '.join(config.STRATEGIES)}.")
     if mode not in MODES:
         raise config.ConfigError(f"Modo de búsqueda no disponible: '{mode}'. Opciones: {', '.join(MODES)}.")
+    top_k = config.top_k_de(mode) if top_k is None else top_k
     if top_k < 1:
         raise config.ConfigError("top_k tiene que ser al menos 1.")
 
@@ -63,10 +77,23 @@ def recuperar(pregunta: str, strategy: str = config.DEFAULT_STRATEGY, mode: str 
     strategy_id = config.STRATEGIES[strategy]
     coleccion = vector_store.abrir(strategy_id)
     modelo, tokens = config.EMBEDDING["model"], 0
+    rerank_model, rerank_tokens, respaldo = None, 0, False
 
     if mode == "vector":
         chunks, consulta = _vectorial(coleccion, pregunta, top_k, usar_cache)
         modelo, tokens = consulta.model, consulta.tokens
+    elif mode == "rerank":
+        candidatos, consulta = _vectorial(coleccion, pregunta, max(config.CANDIDATES_N, top_k), usar_cache)
+        modelo, tokens = consulta.model, consulta.tokens
+        try:
+            r = reranker.reordenar(pregunta, candidatos, top_k)
+            chunks, rerank_model, rerank_tokens = r.chunks, r.model, r.tokens
+        except voyageai.error.VoyageError as error:
+            # Sin texto de la pregunta en el log (amenaza D): solo el tipo de error.
+            logger.warning("re-ranker sin respuesta (%s): sigo con el orden vectorial y k=%d",
+                           type(error).__name__, config.TOP_K_SIN_RERANK)
+            top_k, respaldo = config.TOP_K_SIN_RERANK, True
+            chunks = candidatos[:top_k]
     elif mode == "bm25":
         chunks = _lexica(vector_store.todos(coleccion), pregunta, top_k)
     else:
@@ -86,4 +113,7 @@ def recuperar(pregunta: str, strategy: str = config.DEFAULT_STRATEGY, mode: str 
         embedding_model=modelo,
         embedding_tokens=tokens,
         latency_s=round(time.perf_counter() - inicio, 3),
+        rerank_model=rerank_model,
+        rerank_tokens=rerank_tokens,
+        rerank_respaldo=respaldo,
     )

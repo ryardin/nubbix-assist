@@ -75,8 +75,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help=f"Índice a consultar (por defecto {config.DEFAULT_STRATEGY}).")
     parser.add_argument("--mode", choices=list(MODES), default=config.DEFAULT_MODE,
                         help=f"Tipo de búsqueda (por defecto {config.DEFAULT_MODE}).")
-    parser.add_argument("--top-k", type=int, default=config.TOP_K,
-                        help=f"Chunks que recibe el modelo (por defecto {config.TOP_K}).")
+    parser.add_argument("--top-k", type=int, default=None,
+                        help=f"Chunks que recibe el modelo (por defecto {config.TOP_K} con rerank y "
+                             f"{config.TOP_K_SIN_RERANK} con los demás modos).")
     parser.add_argument("--provider", choices=list(config.PROVIDERS),
                         help="Usar solo este proveedor, sin failover. "
                              f"Por defecto se prueban en orden: {', '.join(config.PROVIDER_ORDER)}.")

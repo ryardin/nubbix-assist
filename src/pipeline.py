@@ -186,7 +186,7 @@ def protected_fragments(system: str, canary: str) -> list[str]:
     return [canary] + [line.strip() for line in system.splitlines() if line.startswith("## ")]
 
 
-def _retrieve(question: str, strategy: str, mode: str, top_k: int, d_input, usar_cache: bool) -> retriever.Recuperacion:
+def _retrieve(question: str, strategy: str, mode: str, top_k: int | None, d_input, usar_cache: bool) -> retriever.Recuperacion:
     """Paso 3, con los errores de embeddings traducidos a los errores tipados."""
     try:
         return retriever.recuperar(question, strategy=strategy, mode=mode, top_k=top_k, usar_cache=usar_cache)
@@ -202,7 +202,7 @@ def _retrieve(question: str, strategy: str, mode: str, top_k: int, d_input, usar
 # --------------------------------------------------------------------------- #
 # Orquestación
 # --------------------------------------------------------------------------- #
-def run(question: str, strategy: str = config.DEFAULT_STRATEGY, mode: str = config.DEFAULT_MODE, top_k: int = config.TOP_K,
+def run(question: str, strategy: str = config.DEFAULT_STRATEGY, mode: str = config.DEFAULT_MODE, top_k: int | None = None,
         version: str = DEFAULT_VERSION, providers: list[str] | None = None, guard=None,
         usar_cache: bool = False) -> RAGResult:
     """Responde una pregunta con citas válidas, o lanza un error tipado.
