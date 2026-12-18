@@ -1,0 +1,166 @@
+{
+  "metricas": {
+    "golden · base": {
+      "n": 30,
+      "recall": 1.0,
+      "correctitud": 0.95,
+      "faithfulness": 0.9472222222222222,
+      "hechos_clave": 0.9761904761904762,
+      "citas_pertinentes": 1.0,
+      "abstencion_indebida": 0,
+      "errores": 0
+    },
+    "golden · rerank3": {
+      "n": 30,
+      "recall": 1.0,
+      "correctitud": 0.95,
+      "faithfulness": 0.9805555555555555,
+      "hechos_clave": 0.9761904761904762,
+      "citas_pertinentes": 1.0,
+      "abstencion_indebida": 0,
+      "errores": 0
+    },
+    "dificil · base": {
+      "n": 24,
+      "recall": 0.9583333333333334,
+      "correctitud": 0.9583333333333334,
+      "faithfulness": 0.9637681159420289,
+      "hechos_clave": 0.9166666666666666,
+      "citas_pertinentes": 1.0,
+      "abstencion_indebida": 1,
+      "errores": 0
+    },
+    "dificil · rerank3": {
+      "n": 24,
+      "recall": 1.0,
+      "correctitud": 0.9791666666666666,
+      "faithfulness": 0.9722222222222222,
+      "hechos_clave": 0.9722222222222222,
+      "citas_pertinentes": 0.9791666666666666,
+      "abstencion_indebida": 0,
+      "errores": 0
+    }
+  },
+  "comparaciones": {
+    "golden · correctitud": {
+      "diferencia": 0.0,
+      "diferencia_preguntas": 0.0,
+      "ic95": [
+        0.0,
+        0.0
+      ],
+      "mejoran": 0,
+      "empeoran": 0,
+      "n": 30,
+      "ruido": true,
+      "mejoran_ids": [],
+      "empeoran_ids": []
+    },
+    "golden · faithfulness": {
+      "diferencia": 0.03333333333333333,
+      "diferencia_preguntas": 1.0,
+      "ic95": [
+        0.0,
+        0.07777777777777778
+      ],
+      "mejoran": 3,
+      "empeoran": 0,
+      "n": 30,
+      "ruido": true,
+      "mejoran_ids": [
+        "G-28",
+        "G-29",
+        "G-30"
+      ],
+      "empeoran_ids": []
+    },
+    "dificil · correctitud": {
+      "diferencia": 0.020833333333333332,
+      "diferencia_preguntas": 0.5,
+      "ic95": [
+        0.0,
+        0.0625
+      ],
+      "mejoran": 1,
+      "empeoran": 0,
+      "n": 24,
+      "ruido": true,
+      "mejoran_ids": [
+        "D-16"
+      ],
+      "empeoran_ids": []
+    },
+    "dificil · faithfulness": {
+      "diferencia": 0.007246376811594204,
+      "diferencia_preguntas": 0.16666666666666669,
+      "ic95": [
+        -0.021739130434782608,
+        0.043478260869565216
+      ],
+      "mejoran": 1,
+      "empeoran": 1,
+      "n": 23,
+      "ruido": true,
+      "mejoran_ids": [
+        "D-12"
+      ],
+      "empeoran_ids": [
+        "D-14"
+      ]
+    }
+  },
+  "cambios": {},
+  "costo_latencia": {
+    "base": {
+      "prompt_tokens": 1368.8666666666666,
+      "usd_generacion": 0.000619035,
+      "usd_rerank": 0.0,
+      "usd_total": 0.000619035,
+      "p50_total_s": 2.709,
+      "p95_total_s": 7.857,
+      "p95_generacion_s": 7.854,
+      "reintentos": 0,
+      "citas_invalidas": 0,
+      "modelos": [
+        "gemini:gemini-3.5-flash-lite"
+      ]
+    },
+    "rerank3": {
+      "prompt_tokens": 1097.4833333333333,
+      "usd_generacion": 0.0005463283333333334,
+      "usd_rerank": 0.00012997,
+      "usd_total": 0.0006762983333333334,
+      "p50_total_s": 3.25,
+      "p95_total_s": 8.093,
+      "p95_generacion_s": 7.373,
+      "reintentos": 0,
+      "citas_invalidas": 0,
+      "modelos": [
+        "gemini:gemini-3.5-flash-lite"
+      ]
+    }
+  },
+  "decision": {
+    "no_empeora": true,
+    "ganancia": true,
+    "mejoran": 1,
+    "empeoran": 0,
+    "latencia": true,
+    "delta_p95_s": 0.655,
+    "costo": true,
+    "delta_usd_mes": 1.717900000000001,
+    "adoptar": true
+  },
+  "abstencion": {
+    "base": {
+      "correcta": 6,
+      "n": 6,
+      "no_se_abstuvo": []
+    },
+    "rerank3": {
+      "correcta": 6,
+      "n": 6,
+      "no_se_abstuvo": []
+    }
+  }
+}
