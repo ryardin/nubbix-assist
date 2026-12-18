@@ -91,15 +91,15 @@ TOP_K_SIN_RERANK = 5  # Modos vector, bm25 e hybrid, y respaldo si el re-ranker 
 CANDIDATES_N = 20     # Candidatos que aporta cada buscador (vectorial y BM25) antes de fusionar
 RRF_K = 60            # Constante de Reciprocal Rank Fusion (valor estándar, L3)
 
-# Fase 9 (L4, docs/decisiones.md, 2026-12-18). Re-ranker gestionado de Voyage: reordena los
-# CANDIDATES_N candidatos vectoriales (modo rerank). Pasó el criterio con k=3 en generación.
+# Fase 9 (L4, docs/decisiones.md, 2026-12-18). Re-ranker gestionado de Voyage (modo rerank): pasó
+# el criterio con k=3 en generación. Desde la fase 10 reordena los candidatos de la búsqueda híbrida.
 RERANK = {"model": "rerank-2.5"}
 # Query rewriting y multi-query: medidos en evals/run_tecnicas.py, NO pasaron el criterio y no
 # entran al pipeline. Quedan para volver a medir con consultas reales.
 CONSULTA = {"provider": "gemini", "max_tokens": 512, "variantes": 3}
 MODES = ("vector", "bm25", "hybrid", "rerank")
 # Fase 5: la híbrida no mejora más allá del ruido sobre la vectorial en seccion.
-# Fase 9: rerank (vectorial + re-ranker, k=3) reemplaza a vector (k=5).
+# Fases 9 y 10: rerank (híbrida + re-ranker, k=3) reemplaza a vector (k=5).
 DEFAULT_MODE = "rerank"
 
 

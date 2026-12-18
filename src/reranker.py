@@ -9,8 +9,9 @@ Reglas de L4 que respeta:
 - se reordenan TODOS los candidatos y recién después se corta al top-k;
 - los puntajes no son probabilidades: solo ordenan los candidatos de una consulta.
 
-Lo usa el modo `rerank` de src/retriever.py, el de producción desde la fase 9: pasó el criterio
-con k=3 en generación (docs/decisiones.md, 2026-12-18). También lo usan los evals de la fase 9.
+Lo usa el modo `rerank` de src/retriever.py (candidatos de la búsqueda híbrida), el de producción
+desde la fase 9: pasó el criterio con k=3 en generación (docs/decisiones.md, 2026-12-18). También
+lo usan los evals de la fase 9.
 """
 
 import time

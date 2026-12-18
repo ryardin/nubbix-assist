@@ -774,6 +774,23 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
   - **Descartado:** poner el índice en solo lectura. Chroma escribe en esa carpeta aunque solo se consulte, así que probablemente fallaría, y agrega complejidad para cuidar algo que ya está cubierto.
 - **Límite:** la UI no tiene autenticación. Publicarla en una red requiere autenticación y HTTPS (amenaza interna).
 
+## 2026-12-18 · Fase 10: los candidatos del re-ranker salen de la búsqueda híbrida (con el OK del usuario)
+
+- **Motivo:** ENTREGABLES pide que el servicio de consulta "ejecute búsqueda híbrida (léxica + vectorial)" y la rúbrica la evalúa. Desde la fase 9, el modo por defecto era vectorial + re-ranker, y la híbrida quedaba solo como `--mode hybrid`.
+- **Cambio:** en el modo `rerank`, los candidatos pasan a ser la fusión RRF de la vectorial y BM25 (20 de cada uno), en lugar de los 20 de la vectorial sola. El re-ranker elige los 3 finales.
+  - Es el esquema de L3 y L4: la búsqueda híbrida aporta recall al buscar candidatos y el re-ranker aporta precisión al elegir.
+  - **El respaldo no cambia:** si el re-ranker no responde, se usa el orden vectorial con k=5, que es la configuración que se midió en generación (fase 6).
+- **Por qué no cambia ninguna respuesta:** `seccion` tiene 18 chunks y cada buscador aporta 20 candidatos, así que el re-ranker recibe **todo el índice** en los dos casos. Como puntúa cada par pregunta-chunk por separado, el orden en que llegan los candidatos no debería cambiar el resultado. En un corpus más grande la híbrida sí cambiaría los candidatos; acá no se puede medir ese efecto.
+- **Verificación, escrita antes de cambiar el código** (si falla alguna, se vuelve atrás):
+  1. **Sin llamar a Voyage,** en las 60 preguntas (36 del golden y 24 difíciles): el conjunto de candidatos híbridos es igual al de la vectorial (los 18 chunks).
+  2. **Con 3 preguntas reales** (G-16, G-21 y D-16): el re-ranker devuelve los mismos 3 chunks, con los mismos puntajes (diferencia ≤ 1e-4), si recibe los candidatos en orden vectorial o en orden híbrido.
+  3. `pruebas/prueba_rerank_pipeline.py` sigue en 12 de 12.
+- **Resultado: pasan las tres verificaciones.**
+  1. En las 60 preguntas, los candidatos híbridos y los vectoriales son los mismos 18 chunks.
+  2. En G-16, G-21 y D-16, el re-ranker devuelve los mismos 3 chunks, en el mismo orden y con exactamente los mismos puntajes (Δ = 0,0).
+  3. `prueba_rerank_pipeline.py`: 12 de 12.
+- **Los resultados de la fase 9 (`run_rerank_k3`) siguen valiendo para la configuración nueva:** el re-ranker recibe el mismo conjunto de chunks y devuelve lo mismo.
+
 ## Pendientes de decisión
 
 - Ninguno abierto.

@@ -34,8 +34,8 @@ PI_2/
 │   ├── embeddings.py            # Una sola función embeddear(textos, input_type) que oculta el proveedor (L1); Voyage voyage-4
 │   ├── vector_store.py          # Interfaz propia sobre Chroma: crear, upsert, buscar, borrar, info (L3)
 │   ├── lexical.py               # BM25 propio (fórmula de L3) + tokenización (minúsculas, sin tildes, stopwords)
-│   ├── retriever.py             # Modos vector | bm25 | hybrid | rerank (producción: rerank, con respaldo vectorial k=5)
-│   ├── reranker.py              # Fase 9: Voyage rerank-2.5 sobre los 20 candidatos vectoriales (L4)
+│   ├── retriever.py             # Modos vector | bm25 | hybrid | rerank (producción: híbrida + re-ranker, con respaldo vectorial k=5)
+│   ├── reranker.py              # Fase 9: Voyage rerank-2.5 sobre los candidatos de la búsqueda híbrida (L4)
 │   ├── consulta.py              # Fase 9: query rewriting y multi-query (medidos, NO pasaron el criterio; fuera del pipeline)
 │   ├── generator.py             # Prompt con los chunks, llamada al LLM, validación de citas, abstención
 │   ├── pipeline.py              # pregunta → retrieval → generación → contrato → métricas
@@ -158,7 +158,7 @@ Bien distintas, como pide la guía:
 - **BM25 propio** con la fórmula de la clase (`k1=1.5`, `b=0.75`). Tokenización: minúsculas, sin tildes y sin stopwords en español; sin stemming. Es una limitación conocida ("reintegro" y "reintegros" son términos distintos) y se documenta.
 - **Fusión RRF con `k=60`**: cada buscador aporta sus N=20 candidatos (en la práctica, casi todo el corpus) y se fusionan por posición, no sumando puntajes de escalas distintas (L3).
 - **`--mode vector|bm25|hybrid`** en la CLI y en el runner. Con eso se muestran casos concretos donde BM25 rescata lo que la vectorial pierde (`#it-ops`, `ExpenseHub`, `CISO`, `USD 2000`) y al revés (sinónimos). La guía pide esa evidencia.
-- **Re-ranking (fase 9):** Voyage `rerank-2.5` reordena los 20 candidatos vectoriales y quedan 3. Es el modo de producción desde que pasó el criterio en generación; si no responde, la consulta sigue con el orden vectorial y k=5. Query rewriting y multi-query se midieron y no pasaron (detalle en `docs/decisiones.md`, 2026-12-18).
+- **Re-ranking (fase 9):** Voyage `rerank-2.5` reordena los candidatos de la búsqueda híbrida (vectorial + BM25 con RRF; desde la fase 10) y quedan 3. Es el modo de producción desde que pasó el criterio en generación; si no responde, la consulta sigue con el orden vectorial y k=5. Query rewriting y multi-query se midieron y no pasaron (detalle en `docs/decisiones.md`, 2026-12-18).
 - **Sin filtros por metadatos:** filtrar por un documento inferido rompería las preguntas que cruzan documentos (L3: "una señal que puede fallar"). Queda documentado como decisión.
 
 ### Generación (L4, L5, PI_1)
