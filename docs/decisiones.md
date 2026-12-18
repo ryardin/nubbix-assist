@@ -791,6 +791,21 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
   3. `prueba_rerank_pipeline.py`: 12 de 12.
 - **Los resultados de la fase 9 (`run_rerank_k3`) siguen valiendo para la configuración nueva:** el re-ranker recibe el mismo conjunto de chunks y devuelve lo mismo.
 
+## 2026-12-18 · Fase 10: prueba desde un clon nuevo (GUIA › Al finalizar)
+
+- **Cómo se hizo:** se clonó el repo desde GitHub en una carpeta temporal y se trajo el último commit local (`d01816c`). Se armó un venv nuevo con `pip install -r requirements.txt` y se copió el `.env`. Sin índice, sin caché de embeddings y sin `data/cache/`.
+- **Problema encontrado y corregido: la ingesta fallaba en el clon.**
+  - `pip` instaló `tokenizers` 1.0.0, una dependencia transitiva de `voyageai`. Esa versión quitó `no_truncation()`, que `voyageai` 0.6.1 usa para contar tokens (`AttributeError`). El entorno de desarrollo tenía la 0.23.3, instalada antes de que saliera la 1.0.0.
+  - **Arreglo:** `tokenizers==0.23.3` fijado en `requirements.txt`, con el motivo. Con eso la ingesta corre.
+- **Resultados en el clon:**
+  - **Ingesta de cero** (`python -m ingest.ingest --strategy all`): 30 chunks en `fijo` y 18 en `seccion`, sin cuarentena, con los mismos hashes de documento.
+  - **Consulta de la consigna por la CLI**, con guardrails: JSON válido, cita a `finance_processes.md::seccion::00` y salida 0.
+  - **`python -m evals.label_chunks`:** 36 preguntas, 0 sin revisar y 0 piezas sin chunk, en las dos estrategias.
+  - **`python -m evals.runner --stage retrieval`** con el índice nuevo: **la tabla global (recall, precision, hit, MRR) y la decisión son idénticas** a las de `20261214_183835_retrieval`. Solo cambian las latencias.
+  - **`--summary` de las corridas de generación (fase 6), seguridad (fase 8) y `rerank_k3` (fase 9):** se recalculan desde lo commiteado sin llamar a ningún modelo. El contenido es igual (el de la fase 6 solo cambia los finales de línea).
+  - **UI:** `streamlit run app.py` escucha solo en `127.0.0.1:8501` y `/_stcore/health` responde `ok`.
+- **Segundo hallazgo, sin cambio de código:** la primera corrida de la suite de retrieval cortó con `RateLimitError` de Voyage, porque la ingesta y la consulta acababan de usar los 3 pedidos por minuto del plan sin tarjeta. Se repitió un minuto después y anduvo. Va en el README.
+
 ## Pendientes de decisión
 
 - Ninguno abierto.
