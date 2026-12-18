@@ -265,19 +265,19 @@ En resumen, se traen los tres componentes que nombra la consigna: **cliente LLM*
 
 | Entregable (consigna) | Dónde | Estado |
 |---|---|---|
-| Corpus documental | `data/corpus/` (sin modificar) | ✅ descargado |
-| Pipeline de ingesta (2 estrategias por parámetro) | `ingest/` | ⬜ |
-| Índice en vector DB (una colección por estrategia) | Chroma en `data/chroma/` | ⬜ |
-| Servicio de consulta (híbrida + LLM + JSON con citas) | `src/` | ⬜ |
-| Prompts de generación y de juez | `prompts/*.yaml` | ⬜ |
-| Golden dataset ≥25 con chunks esperados | `evals/dataset.jsonl` | ⬜ |
-| Suite de evals (retrieval y generación, por estrategia) | `evals/runner.py` | ⬜ |
-| Comparación de chunking (tabla + decisión) | `README.md` | ⬜ |
-| README completo | `README.md` | ⬜ |
-| Configuración | `.env.example`, `requirements.txt` | ⬜ |
-| Bonus: rechazo honesto | dataset + runner + README | ⬜ |
-| Extra credit (opcional) | ver fase 9 | ⬜ |
-| *Agregado propio:* seguridad frente a amenaza interna (A–F) | `src/guardrails/`, `ingest/escaneo.py`, `docs/seguridad.md`, `evals/adversarial.jsonl` | ⬜ |
+| Corpus documental | `data/corpus/` (sin modificar) | ✅ |
+| Pipeline de ingesta (2 estrategias por parámetro) | `ingest/` | ✅ |
+| Índice en vector DB (una colección por estrategia) | Chroma en `data/chroma/` | ✅ |
+| Servicio de consulta (híbrida + LLM + JSON con citas) | `src/` | ✅ |
+| Prompts de generación y de juez | `prompts/*.yaml` | ✅ |
+| Golden dataset ≥25 con chunks esperados | `evals/dataset.jsonl` | ✅ |
+| Suite de evals (retrieval y generación, por estrategia) | `evals/runner.py` | ✅ |
+| Comparación de chunking (tabla + decisión) | `README.md` | ✅ |
+| README completo | `README.md` | ✅ |
+| Configuración | `.env.example`, `requirements.txt` | ✅ |
+| Bonus: rechazo honesto | dataset + runner + README | ✅ |
+| Extra credit (opcional) | ver fase 9 | ✅ los 3 |
+| *Agregado propio:* seguridad frente a amenaza interna (A–F) | `src/guardrails/`, `ingest/escaneo.py`, `docs/seguridad.md`, `evals/adversarial.jsonl` | ✅ |
 
 ---
 

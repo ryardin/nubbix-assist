@@ -84,7 +84,7 @@ Tres reglas para decidir qué entra:
 | **Para qué en PI_2** | El servicio de consulta que pide la consigna (`src/`, "CLI o endpoint") |
 | **Por qué** | La guía pide verificar "que el JSON de salida sea consumible por otro sistema sin transformaciones adicionales": separar stdout y stderr y usar códigos de salida es exactamente eso, y ya está probado |
 | **Qué cambia** | Argumentos: la pregunta, `--strategy`, `--mode vector\|bm25\|hybrid`, `--top-k` |
-| **Evidencia** | ✅ commit `38be520` · ✅ códigos de salida probados: vacía o larga → 65, `--top-k 0` → 78, sal corta → 78, rate limit de Voyage → 69 · ⬜ ejemplo de comando y respuesta en el README (fase 10) | · ✅ fase 9: `--mode` suma `rerank` (el de producción) y `--top-k` pasa a depender del modo (3 con rerank, 5 con los demás). La UI (`app.py`) reutiliza el pipeline y los mismos status de error, con mensajes para el empleado
+| **Evidencia** | ✅ commit `38be520` · ✅ códigos de salida probados: vacía o larga → 65, `--top-k 0` → 78, sal corta → 78, rate limit de Voyage → 69 · ✅ ejemplo de comando y respuesta en el README (fase 10), con la salida real de la prueba desde un clon nuevo | · ✅ fase 9: `--mode` suma `rerank` (el de producción) y `--top-k` pasa a depender del modo (3 con rerank, 5 con los demás). La UI (`app.py`) reutiliza el pipeline y los mismos status de error, con mensajes para el empleado
 
 ### 2.7 Prompts versionados — `src/prompts.py` + `prompts/*.yaml` (adaptado)
 
