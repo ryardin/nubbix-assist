@@ -104,7 +104,7 @@ def build_record(
     - `status`: "ok" o el tipo de error ("consulta_invalida", "contrato_invalido", ...).
     - `result`: el RAGResult si salió bien. Si falló, se pasan `calls` y `retrieval` del error:
       lo que se llegó a gastar también cuesta.
-    - `source`: "cli" o "eval", para separar el uso real de las corridas de evaluación.
+    - `source`: "cli", "ui" (app.py) o "eval", para separar el uso real de las corridas de evaluación.
 
     Amenaza D: NUNCA texto (ni pregunta, ni chunks, ni respuesta) y tampoco los ids de los chunks
     (revelan el tema: "Licencias por Enfermedad"). Solo cantidades, tiempos, costos y el hash.

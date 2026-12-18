@@ -33,3 +33,6 @@ REPASO.md
 
 # Experimentos locales (ciclo: prueba en pruebas/ → archivo real → commit)
 pruebas/
+
+# Streamlit: secretos locales (la UI no los usa; las claves siguen en .env)
+.streamlit/secrets.toml

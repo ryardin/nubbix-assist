@@ -1,0 +1,20 @@
+# Streamlit de Nubbix Assist (fase 9). Criterio en docs/decisiones.md (2026-12-18).
+# Referencia: https://docs.streamlit.io/develop/api-reference/configuration/config.toml
+
+[server]
+# Solo esta máquina: la UI no tiene autenticación (la amenaza interna es real).
+address = "127.0.0.1"
+port = 8501
+headless = true                # no abre el navegador ni pide un email en el primer arranque
+enableAgentApi = false         # API para agentes/MCP: ya viene apagada; se deja explícito
+fileWatcherType = "none"       # no recarga el código en caliente
+enableXsrfProtection = true    # valores por defecto, explícitos
+enableCORS = true
+
+[browser]
+gatherUsageStats = false       # por defecto manda estadísticas de uso a Streamlit
+serverAddress = "127.0.0.1"
+
+[client]
+showErrorDetails = "none"      # sin stack traces en el navegador (quedan en la consola)
+toolbarMode = "minimal"

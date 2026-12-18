@@ -24,3 +24,6 @@ pyyaml==6.0.4
 
 # Clasificador de contenido dañino de los guardrails (OpenAI Moderation API, gratuita)
 openai==3.63.0
+
+# UI mínima con citas navegables (fase 9, extra 3): `streamlit run app.py`, solo en 127.0.0.1
+streamlit==1.68.0
