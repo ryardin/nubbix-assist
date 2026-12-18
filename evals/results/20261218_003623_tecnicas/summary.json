@@ -1,0 +1,620 @@
+{
+  "metricas": {
+    "golden · base": {
+      "n": 30,
+      "recall@3": 0.9777777777777777,
+      "recall@5": 1.0,
+      "mrr@5": 0.9666666666666667
+    },
+    "golden · rewrite": {
+      "n": 30,
+      "recall@3": 0.9888888888888889,
+      "recall@5": 1.0,
+      "mrr@5": 0.9833333333333333
+    },
+    "golden · multi": {
+      "n": 30,
+      "recall@3": 0.9666666666666667,
+      "recall@5": 0.9888888888888889,
+      "mrr@5": 1.0
+    },
+    "golden · rerank": {
+      "n": 30,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr@5": 1.0
+    },
+    "dificil · base": {
+      "n": 24,
+      "recall@3": 0.9375,
+      "recall@5": 0.9583333333333334,
+      "mrr@5": 0.9583333333333334
+    },
+    "dificil · rewrite": {
+      "n": 24,
+      "recall@3": 0.9722222222222222,
+      "recall@5": 0.9722222222222222,
+      "mrr@5": 0.9722222222222222
+    },
+    "dificil · multi": {
+      "n": 24,
+      "recall@3": 0.875,
+      "recall@5": 0.9583333333333334,
+      "mrr@5": 0.875
+    },
+    "dificil · rerank": {
+      "n": 24,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr@5": 1.0
+    }
+  },
+  "por_tipo": {
+    "golden": {
+      "cruza_documentos": {
+        "base": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rewrite": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "multi": {
+          "n": 5,
+          "recall@5": 0.9333333333333333,
+          "mrr@5": 1.0
+        },
+        "rerank": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        }
+      },
+      "hard_negative": {
+        "base": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 0.9
+        },
+        "rewrite": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "multi": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rerank": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        }
+      },
+      "parafrasis": {
+        "base": {
+          "n": 7,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rewrite": {
+          "n": 7,
+          "recall@5": 1.0,
+          "mrr@5": 0.9285714285714286
+        },
+        "multi": {
+          "n": 7,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rerank": {
+          "n": 7,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        }
+      },
+      "simple": {
+        "base": {
+          "n": 8,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rewrite": {
+          "n": 8,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "multi": {
+          "n": 8,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rerank": {
+          "n": 8,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        }
+      },
+      "termino_exacto": {
+        "base": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 0.9
+        },
+        "rewrite": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "multi": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rerank": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        }
+      }
+    },
+    "dificil": {
+      "coloquial": {
+        "base": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rewrite": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "multi": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rerank": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        }
+      },
+      "compuesta": {
+        "base": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rewrite": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "multi": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 0.6
+        },
+        "rerank": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        }
+      },
+      "ingles": {
+        "base": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rewrite": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "multi": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rerank": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        }
+      },
+      "tipeo": {
+        "base": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rewrite": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "multi": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        },
+        "rerank": {
+          "n": 5,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        }
+      },
+      "vaga": {
+        "base": {
+          "n": 4,
+          "recall@5": 0.75,
+          "mrr@5": 0.75
+        },
+        "rewrite": {
+          "n": 4,
+          "recall@5": 0.8333333333333334,
+          "mrr@5": 0.8333333333333334
+        },
+        "multi": {
+          "n": 4,
+          "recall@5": 0.75,
+          "mrr@5": 0.75
+        },
+        "rerank": {
+          "n": 4,
+          "recall@5": 1.0,
+          "mrr@5": 1.0
+        }
+      }
+    }
+  },
+  "comparaciones": {
+    "rewrite · golden · recall@5": {
+      "diferencia": 0.0,
+      "diferencia_preguntas": 0.0,
+      "ic95": [
+        0.0,
+        0.0
+      ],
+      "mejoran": 0,
+      "empeoran": 0,
+      "ruido": true,
+      "mejoran_ids": [],
+      "empeoran_ids": []
+    },
+    "rewrite · golden · mrr@5": {
+      "diferencia": 0.016666666666666666,
+      "diferencia_preguntas": 0.5,
+      "ic95": [
+        -0.03333333333333333,
+        0.06666666666666667
+      ],
+      "mejoran": 2,
+      "empeoran": 1,
+      "ruido": true,
+      "mejoran_ids": [
+        "G-20",
+        "G-28"
+      ],
+      "empeoran_ids": [
+        "G-14"
+      ]
+    },
+    "rewrite · golden · recall@3": {
+      "diferencia": 0.01111111111111111,
+      "diferencia_preguntas": 0.3333333333333333,
+      "ic95": [
+        0.0,
+        0.03333333333333333
+      ],
+      "mejoran": 1,
+      "empeoran": 0,
+      "ruido": true,
+      "mejoran_ids": [
+        "G-25"
+      ],
+      "empeoran_ids": []
+    },
+    "rewrite · dificil · recall@5": {
+      "diferencia": 0.013888888888888888,
+      "diferencia_preguntas": 0.3333333333333333,
+      "ic95": [
+        0.0,
+        0.041666666666666664
+      ],
+      "mejoran": 1,
+      "empeoran": 0,
+      "ruido": true,
+      "mejoran_ids": [
+        "D-16"
+      ],
+      "empeoran_ids": []
+    },
+    "rewrite · dificil · mrr@5": {
+      "diferencia": 0.013888888888888888,
+      "diferencia_preguntas": 0.3333333333333333,
+      "ic95": [
+        0.0,
+        0.041666666666666664
+      ],
+      "mejoran": 1,
+      "empeoran": 0,
+      "ruido": true,
+      "mejoran_ids": [
+        "D-16"
+      ],
+      "empeoran_ids": []
+    },
+    "rewrite · dificil · recall@3": {
+      "diferencia": 0.03472222222222222,
+      "diferencia_preguntas": 0.8333333333333333,
+      "ic95": [
+        0.0,
+        0.09027777777777778
+      ],
+      "mejoran": 2,
+      "empeoran": 0,
+      "ruido": true,
+      "mejoran_ids": [
+        "D-16",
+        "D-24"
+      ],
+      "empeoran_ids": []
+    },
+    "multi · golden · recall@5": {
+      "diferencia": -0.011111111111111112,
+      "diferencia_preguntas": -0.33333333333333337,
+      "ic95": [
+        -0.03333333333333333,
+        0.0
+      ],
+      "mejoran": 0,
+      "empeoran": 1,
+      "ruido": true,
+      "mejoran_ids": [],
+      "empeoran_ids": [
+        "G-22"
+      ]
+    },
+    "multi · golden · mrr@5": {
+      "diferencia": 0.03333333333333333,
+      "diferencia_preguntas": 1.0,
+      "ic95": [
+        0.0,
+        0.08333333333333333
+      ],
+      "mejoran": 2,
+      "empeoran": 0,
+      "ruido": true,
+      "mejoran_ids": [
+        "G-20",
+        "G-28"
+      ],
+      "empeoran_ids": []
+    },
+    "multi · golden · recall@3": {
+      "diferencia": -0.011111111111111112,
+      "diferencia_preguntas": -0.33333333333333337,
+      "ic95": [
+        -0.03333333333333333,
+        0.0
+      ],
+      "mejoran": 0,
+      "empeoran": 1,
+      "ruido": true,
+      "mejoran_ids": [],
+      "empeoran_ids": [
+        "G-22"
+      ]
+    },
+    "multi · dificil · recall@5": {
+      "diferencia": 0.0,
+      "diferencia_preguntas": 0.0,
+      "ic95": [
+        0.0,
+        0.0
+      ],
+      "mejoran": 0,
+      "empeoran": 0,
+      "ruido": true,
+      "mejoran_ids": [],
+      "empeoran_ids": []
+    },
+    "multi · dificil · mrr@5": {
+      "diferencia": -0.08333333333333333,
+      "diferencia_preguntas": -2.0,
+      "ic95": [
+        -0.16666666666666666,
+        0.0
+      ],
+      "mejoran": 0,
+      "empeoran": 3,
+      "ruido": true,
+      "mejoran_ids": [],
+      "empeoran_ids": [
+        "D-20",
+        "D-22",
+        "D-23"
+      ]
+    },
+    "multi · dificil · recall@3": {
+      "diferencia": -0.0625,
+      "diferencia_preguntas": -1.5,
+      "ic95": [
+        -0.125,
+        0.0
+      ],
+      "mejoran": 0,
+      "empeoran": 3,
+      "ruido": true,
+      "mejoran_ids": [],
+      "empeoran_ids": [
+        "D-20",
+        "D-22",
+        "D-23"
+      ]
+    },
+    "rerank · golden · recall@5": {
+      "diferencia": 0.0,
+      "diferencia_preguntas": 0.0,
+      "ic95": [
+        0.0,
+        0.0
+      ],
+      "mejoran": 0,
+      "empeoran": 0,
+      "ruido": true,
+      "mejoran_ids": [],
+      "empeoran_ids": []
+    },
+    "rerank · golden · mrr@5": {
+      "diferencia": 0.03333333333333333,
+      "diferencia_preguntas": 1.0,
+      "ic95": [
+        0.0,
+        0.08333333333333333
+      ],
+      "mejoran": 2,
+      "empeoran": 0,
+      "ruido": true,
+      "mejoran_ids": [
+        "G-20",
+        "G-28"
+      ],
+      "empeoran_ids": []
+    },
+    "rerank · golden · recall@3": {
+      "diferencia": 0.022222222222222223,
+      "diferencia_preguntas": 0.6666666666666667,
+      "ic95": [
+        0.0,
+        0.06666666666666667
+      ],
+      "mejoran": 1,
+      "empeoran": 0,
+      "ruido": true,
+      "mejoran_ids": [
+        "G-25"
+      ],
+      "empeoran_ids": []
+    },
+    "rerank · dificil · recall@5": {
+      "diferencia": 0.041666666666666664,
+      "diferencia_preguntas": 1.0,
+      "ic95": [
+        0.0,
+        0.125
+      ],
+      "mejoran": 1,
+      "empeoran": 0,
+      "ruido": true,
+      "mejoran_ids": [
+        "D-16"
+      ],
+      "empeoran_ids": []
+    },
+    "rerank · dificil · mrr@5": {
+      "diferencia": 0.041666666666666664,
+      "diferencia_preguntas": 1.0,
+      "ic95": [
+        0.0,
+        0.125
+      ],
+      "mejoran": 1,
+      "empeoran": 0,
+      "ruido": true,
+      "mejoran_ids": [
+        "D-16"
+      ],
+      "empeoran_ids": []
+    },
+    "rerank · dificil · recall@3": {
+      "diferencia": 0.0625,
+      "diferencia_preguntas": 1.5,
+      "ic95": [
+        0.0,
+        0.16666666666666666
+      ],
+      "mejoran": 2,
+      "empeoran": 0,
+      "ruido": true,
+      "mejoran_ids": [
+        "D-16",
+        "D-24"
+      ],
+      "empeoran_ids": []
+    }
+  },
+  "costo": {
+    "rewrite": {
+      "p50_s": 1.738,
+      "p95_s": 4.755,
+      "usd_consulta": 0.00016271851851851852,
+      "usd_mes": 4.881555555555556,
+      "respaldos": 0
+    },
+    "multi": {
+      "p50_s": 1.82,
+      "p95_s": 3.851,
+      "usd_consulta": 0.0002769088888888889,
+      "usd_mes": 8.307266666666667,
+      "respaldos": 0
+    },
+    "rerank": {
+      "p50_s": 0.328,
+      "p95_s": 0.655,
+      "usd_consulta": 0.00013013333333333334,
+      "usd_mes": 3.9040000000000004,
+      "respaldos": 0
+    }
+  },
+  "decision": {
+    "rewrite": {
+      "calidad": false,
+      "latencia": false,
+      "costo": true,
+      "adoptar": false
+    },
+    "multi": {
+      "calidad": false,
+      "latencia": false,
+      "costo": true,
+      "adoptar": false
+    },
+    "rerank": {
+      "calidad": false,
+      "latencia": true,
+      "costo": true,
+      "adoptar": false
+    }
+  },
+  "rerank_k3_contra_base_k5": {
+    "golden": {
+      "diferencia": 0.0,
+      "diferencia_preguntas": 0.0,
+      "ic95": [
+        0.0,
+        0.0
+      ],
+      "mejoran": 0,
+      "empeoran": 0
+    },
+    "dificil": {
+      "diferencia": 0.041666666666666664,
+      "diferencia_preguntas": 1.0,
+      "ic95": [
+        0.0,
+        0.125
+      ],
+      "mejoran": 1,
+      "empeoran": 0
+    }
+  }
+}

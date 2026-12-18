@@ -1,0 +1,24 @@
+{"id": "D-01", "dificultad": "tipeo", "origen": ["G-01"], "pregunta": "cuantos dias de vacasiones me tocan x año", "revision": "ok"}
+{"id": "D-02", "dificultad": "tipeo", "origen": ["G-07"], "pregunta": "q tope tengo pa almuerso en un viage de laburo", "revision": "ok"}
+{"id": "D-03", "dificultad": "tipeo", "origen": ["G-06"], "pregunta": "minimo de caracteres de la contrasenia de gogle workspase", "revision": "ok"}
+{"id": "D-04", "dificultad": "tipeo", "origen": ["G-16"], "pregunta": "hasta q dia cargo las rendisiones en expens hub", "revision": "ok"}
+{"id": "D-05", "dificultad": "tipeo", "origen": ["G-05"], "pregunta": "q dia depositan el suledo", "revision": "ok"}
+{"id": "D-06", "dificultad": "ingles", "origen": ["G-02"], "pregunta": "How much is the monthly home office stipend?", "revision": "ok"}
+{"id": "D-07", "dificultad": "ingles", "origen": ["G-08"], "pregunta": "How fast does IT support respond to a critical incident?", "revision": "ok"}
+{"id": "D-08", "dificultad": "ingles", "origen": ["G-18"], "pregunta": "Who approves admin access to AWS?", "revision": "ok"}
+{"id": "D-09", "dificultad": "ingles", "origen": ["G-12"], "pregunta": "I have the flu and will miss two days, do I need a doctor's note?", "revision": "ok"}
+{"id": "D-10", "dificultad": "ingles", "origen": ["G-03"], "pregunta": "How often do we get a new laptop?", "revision": "ok"}
+{"id": "D-11", "dificultad": "coloquial", "origen": ["G-11"], "pregunta": "¿dónde bajo el papelito de la guita que me pagaron?", "revision": "ok"}
+{"id": "D-12", "dificultad": "coloquial", "origen": ["G-14"], "pregunta": "estoy en un bar con el wifi de ahí, ¿me conecto así nomás?", "revision": "ok"}
+{"id": "D-13", "dificultad": "coloquial", "origen": ["G-04"], "pregunta": "¿la obra social me cubre a mí y a los pibes?", "revision": "ok"}
+{"id": "D-14", "dificultad": "coloquial", "origen": ["G-15"], "pregunta": "¿le puedo tirar mi pass a un compa por whatsapp?", "revision": "ok"}
+{"id": "D-15", "dificultad": "coloquial", "origen": ["G-19"], "pregunta": "tengo que pedir licencias de soft por 3500 dólares, ¿qué onda los pasos?", "revision": "ok"}
+{"id": "D-16", "dificultad": "vaga", "origen": ["G-25"], "pregunta": "¿qué cosas hago en el portal?", "revision": "ok"}
+{"id": "D-17", "dificultad": "vaga", "origen": ["G-17"], "pregunta": "¿dónde aviso si me enfermo?", "revision": "ok"}
+{"id": "D-18", "dificultad": "vaga", "origen": ["G-27"], "pregunta": "¿cuánto duran los backups?", "revision": "ok"}
+{"id": "D-19", "dificultad": "vaga", "origen": ["G-10"], "pregunta": "¿cómo es lo del home?", "revision": "ok"}
+{"id": "D-20", "dificultad": "compuesta", "origen": ["G-01", "G-07"], "pregunta": "¿Cuántos días de vacaciones tengo y cuál es el tope de almuerzo en un viaje?", "revision": "ok"}
+{"id": "D-21", "dificultad": "compuesta", "origen": ["G-06", "G-02"], "pregunta": "¿Cuántos caracteres lleva como mínimo la clave de Google y cuánto pagan por home office?", "revision": "ok"}
+{"id": "D-22", "dificultad": "compuesta", "origen": ["G-05", "G-08"], "pregunta": "¿Qué día cobro el sueldo y en cuánto responde soporte un incidente crítico?", "revision": "ok"}
+{"id": "D-23", "dificultad": "compuesta", "origen": ["G-03", "G-04"], "pregunta": "¿Cada cuánto renuevan la notebook y qué cubre la prepaga?", "revision": "ok"}
+{"id": "D-24", "dificultad": "compuesta", "origen": ["G-16", "G-13"], "pregunta": "¿Hasta qué día cargo las rendiciones y cuántos días me dan si fallece un familiar?", "revision": "ok"}

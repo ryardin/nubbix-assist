@@ -87,6 +87,13 @@ DEFAULT_STRATEGY = "seccion"
 TOP_K = 5             # Chunks que recibe el LLM
 CANDIDATES_N = 20     # Candidatos que aporta cada buscador (vectorial y BM25) antes de fusionar
 RRF_K = 60            # Constante de Reciprocal Rank Fusion (valor estándar, L3)
+
+# Fase 9 (L4): técnicas que se miden en evals/run_tecnicas.py. No entran al pipeline hasta que
+# pasen el criterio escrito antes de medir (docs/decisiones.md, 2026-12-18).
+# Re-ranker gestionado de Voyage: reordena los CANDIDATES_N candidatos vectoriales.
+RERANK = {"model": "rerank-2.5"}
+# Query rewriting y multi-query: el LLM barato del failover, con salida JSON por tool calling.
+CONSULTA = {"provider": "gemini", "max_tokens": 512, "variantes": 3}
 MODES = ("vector", "bm25", "hybrid")
 # Fase 5: la híbrida no mejora más allá del ruido sobre la vectorial en seccion; queda vector.
 DEFAULT_MODE = "vector"
