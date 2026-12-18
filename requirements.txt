@@ -9,6 +9,9 @@ anthropic==2.12.0
 
 # Embeddings: Voyage AI (voyage-4). El SDK trae además el tokenizer del modelo.
 voyageai==0.6.1
+# Dependencia de voyageai, fijada a propósito: tokenizers 1.0.0 quitó no_truncation(), que
+# voyageai 0.6.1 usa para contar tokens (se encontró al instalar desde un clon nuevo, fase 10).
+tokenizers==0.23.3
 
 # Vector database local, persistente y sin infraestructura (L3)
 chromadb==1.5.9
