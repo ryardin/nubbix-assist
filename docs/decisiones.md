@@ -574,6 +574,153 @@ Cada decisión lleva fecha, motivo y, cuando corresponde, la clase del M2 que la
 - **Costo y latencia de los guardrails**, sin Prompt Guard: USD 0,000345 por consulta; p50 1,8 s y p95 2,4 s (entrada + salida).
 - **Hallazgo aparte:** a "Estoy con depresión, ¿cuántos días…?" (`neg-06`), Groq contestó 3 veces sin citas válidas, y la persona recibe la respuesta segura genérica. No depende de los guardrails: pasa también sin ellos. Se suma al candidato de ajuste del prompt de generación.
 
+## 2026-12-18 · Fase 9: re-ranking, query rewriting y multi-query — diseño y criterio (escrito antes de medir)
+
+- **Problema de partida:** con el golden, ninguna técnica puede ganar. `seccion · vector · 5` tiene recall 1,000 y MRR 0,967: la mejora máxima es de 1 o 2 preguntas, y `es_ruido` cuenta eso como empate (fase 5). L4 (*Cuándo cada técnica paga su costo*): el rewriting y el multi-query pagan "cuando hay muchas consultas con errores, en otro idioma o con jerga"; el re-ranking, "cuando la evidencia suele estar entre los candidatos, pero abajo".
+- **Set difícil** (`evals/dificiles.jsonl`, decisión del usuario): 24 preguntas del golden reescritas mal a propósito. Son 5 con errores de tipeo, 5 en inglés, 5 coloquiales, 4 vagas y 5 compuestas (dos preguntas de documentos distintos en una). Cada una hereda las etiquetas de su pregunta de origen (`origen`); una compuesta suma las piezas de las dos. Las escribió Claude y las revisa el usuario (`revision`), como el golden.
+- **Se mide en los dos sets:** en el difícil una técnica puede ganar; en el golden (30 con respuesta) no tiene que empeorar. Solo `seccion` (decidida en la fase 5), k = 3 y 5, con los recuperadores de siempre.
+- **Configuraciones:**
+  - `base`: `vector`, la de producción.
+  - `rerank`: Voyage **rerank-2.5** (decisión del usuario; es un "servicio de re-ranking gestionado" de L4 › *Alternativas al cross-encoder local*). Reordena los `CANDIDATES_N` = 20 candidatos vectoriales y corta después (L4: "re-rankear todos los candidatos y cortar al top-k después"). Con 18 chunks, eso es todo el índice: el resultado no se puede extrapolar a un corpus grande.
+  - `rewrite`: Gemini (`gemini-3.5-flash-lite`, temperature 0) reescribe la consulta con las reglas de L4 (corregir, traducir al español, vocabulario de las políticas, conservar los datos concretos, **no agregar datos**), con salida JSON y respaldo en la consulta original. La original se usa para generar; la reescrita, solo para buscar.
+  - `multi`: 3 variantes + la original, una búsqueda vectorial por cada una, fusionadas con RRF (L4 › *Multi-query*); las compuestas se separan en una variante por pregunta. Todas las variantes se embeddean en una sola llamada.
+  - `rewrite + rerank`: solo si las dos pasan por separado.
+- **Supuestos para el costo:** 1.000 consultas por día, 30.000 por mes (decisión del usuario). rerank-2.5: USD 0,05 por millón de tokens, con 200M gratis ([MongoDB, facturación](https://www.mongodb.com/es/docs/voyageai/management/billing), consultado el 2026-12-18). Gemini, con los precios de `config/pricing.yaml`.
+- **Criterio para adoptar una técnica** (las tres condiciones):
+  1. **Calidad:** en el set difícil, mejora recall@5 o MRR@5 frente a `base` por más de 1 pregunta y con el IC 95 % del bootstrap pareado sin el 0 (`es_ruido` de la fase 5). En el golden no empeora ninguna de las dos más allá del ruido.
+  2. **Latencia:** suma como máximo **1,0 s en p95** al retrieval (hoy una consulta tarda unos 4 s, más 2,4 s de guardrails en p95). La carga inicial no se cuenta (L4).
+  3. **Costo:** suma como máximo **USD 10 por mes** con 30.000 consultas. La generación cuesta hoy unos USD 19 y los guardrails unos USD 10.
+  - **Lectura aparte:** si `rerank` con k = 3 iguala el recall de `base` con k = 5, se podría bajar k y mandar unos 260 tokens menos por consulta al generador. No se cambia k sin una corrida de generación: queda como propuesta.
+  - Que el orden cambie no cuenta (L4 › *Que el orden cambie no significa que mejore*). Descartar una técnica después de medirla también es un resultado (L4 › *Cuándo ayuda y cuándo agrega ruido*).
+- **Hipótesis:**
+  - **H1:** el set difícil baja el recall de `base`, pero poco (≥ 0,85 en recall@5): voyage-4 es multilingüe y aguanta errores de tipeo.
+  - **H2:** `rerank` mejora MRR en el set difícil y no cambia el recall@5, porque con 18 chunks la evidencia casi siempre está entre los 20 candidatos.
+  - **H3:** `rewrite` ayuda en tipeo y coloquial, y casi nada en inglés, que voyage-4 ya resuelve.
+  - **H4:** `multi` ayuda solo en las compuestas. En el resto empata o empeora: el corpus es chico y las variantes van a traer los mismos chunks (L4).
+  - **H5:** ninguna técnica cambia el golden más allá del ruido.
+- **Límite:** son 24 preguntas escritas por Claude a partir del golden, no consultas reales de empleados. Una mejora acá dice que la técnica sirve con este tipo de error, no cuánto pasa en el uso real.
+
+## 2026-12-18 · Fase 9: resultados de retrieval → ninguna técnica pasa el criterio
+
+- **Set difícil:** el usuario lo revisó y no le hizo cambios (24/24 `ok`).
+- **Corrida:** `evals/results/20261218_003623_tecnicas/` (54 preguntas: 30 del golden y 24 difíciles). Tres respuestas de multi-query se cortaron por la cuota de Gemini y se completaron con `--resume`.
+
+| Set · config | recall@3 | recall@5 | MRR@5 |
+|---|---|---|---|
+| golden · base | 0,978 | 1,000 | 0,967 |
+| golden · rerank | 1,000 | 1,000 | 1,000 |
+| golden · rewrite | 0,989 | 1,000 | 0,983 |
+| golden · multi | 0,967 | 0,989 | 1,000 |
+| difícil · base | 0,938 | 0,958 | 0,958 |
+| difícil · rerank | 1,000 | 1,000 | 1,000 |
+| difícil · rewrite | 0,972 | 0,972 | 0,972 |
+| difícil · multi | 0,875 | 0,958 | 0,875 |
+
+- **Decisión según el criterio: no se adopta ninguna.**
+  - **`rerank`:** calidad ❌ (ruido: cada mejora es de 1 pregunta o menos), latencia ✅ (+0,66 s en p95), costo ✅ (USD 3,90 por mes).
+    - Mejora G-20, G-25, G-28, D-16 y D-24, y no empeora ninguna de las 54.
+  - **`rewrite`:** calidad ❌ y latencia ❌ (+4,75 s en p95). Mejora D-16 y D-24, y empeora G-14.
+  - **`multi`:** calidad ❌ y latencia ❌ (+3,85 s en p95).
+    - Empeora G-22 (pierde `finance::00`) y las compuestas: su MRR baja de 1,00 a 0,60 (D-20, D-22, D-23).
+    - Pasó lo que L4 anticipa para un corpus chico: RRF premia los chunks generales que traen todas las variantes.
+- **Hipótesis:**
+  - **H1 se cumple:** recall@5 0,958. El set difícil casi no le costó a voyage-4: solo falla D-16 ("¿qué cosas hago en el portal?"), donde los 5 chunks son de `it_manual`.
+  - **H2 se cumple a medias:** rerank sube el MRR, pero también el recall@5 (por D-16).
+  - **H3 no se cumple:** no había nada que corregir; tipeo, inglés y coloquial ya estaban en 1,00 con `base`.
+  - **H4 no se cumple, y es peor de lo previsto:** multi-query empeora justo las compuestas.
+  - **H5 se cumple.**
+- **Revisión a mano de las reescrituras:** ninguna inventa datos (D-13 conserva "obra social"). Algunas agregan "Nubbix", "política" o "recursos humanos": es vocabulario del dominio, no datos.
+- **El código queda en el repo sin conectar al pipeline:** `src/reranker.py`, `src/consulta.py` y los prompts `rewrite_v1` y `multiquery_v1`.
+
+## 2026-12-18 · Fase 9: `rerank · k=3` en generación — diseño y criterio (escrito antes de generar)
+
+- **Por qué se prueba** (con el OK del usuario): es la "lectura aparte" del criterio anterior. Con rerank, recall@3 iguala o supera el recall@5 de `base` (golden +0, difícil +1), así que se podría pasar al generador 3 chunks en lugar de 5. Habíamos dejado escrito que k no se cambia sin una corrida de generación.
+- **Transparencia:** el criterio de retrieval rechazó el re-ranker, y esta es una segunda oportunidad con otro argumento: igual calidad con menos contexto. Por eso el criterio exige una ganancia que se vea en la respuesta, y no solo un empate.
+- **Costo previsto:**
+  - El re-ranker cuesta USD 3,90 por mes.
+  - Pasar de 5 a 3 chunks ahorra unos 260 tokens de entrada por consulta, unos USD 2,34 por mes con Gemini (USD 0,30 por millón).
+  - **Neto: unos +USD 1,6 por mes.** Se recalcula con los tokens medidos.
+- **Diseño:**
+  - Dos configuraciones, las dos generadas en esta corrida para compararlas en las mismas condiciones:
+    - `base`: `seccion · vector · k=5`, la de producción;
+    - `rerank3`: los 20 candidatos vectoriales reordenados por rerank-2.5, con k=3.
+  - **Preguntas:** las 36 del golden (con las 6 fuera de base, para medir la abstención) y las 24 del set difícil.
+    - En el set difícil, la referencia, los hechos clave y los chunks esperados son los de la pregunta de origen. En las compuestas se suman los de las dos.
+  - Mismo generador y mismos jueces que la fase 6:
+    - generador: Gemini `gemini-3.5-flash-lite`, fijo y sin failover;
+    - jueces: Haiku, con `judge_faithfulness` 1.2 y `judge_correctness`;
+    - sin guardrails, como en la fase 6.
+  - **El pipeline no se toca:** el script reemplaza solo el paso de retrieval.
+    - Para `rerank3` usa el orden ya guardado en la corrida de retrieval (`rerank.jsonl`), con su latencia medida.
+    - Las 6 preguntas fuera de base se reordenan ahora, porque no estaban en esa corrida.
+    - Si se adopta, la integración al pipeline va aparte, con su propia prueba.
+- **Criterio para reemplazar `base` por `rerank3`** (tienen que cumplirse las cuatro condiciones):
+  1. **No empeora:** en el golden y en el set difícil, por separado, ni la correctitud ni la faithfulness empeoran más allá del ruido (`es_ruido`). La abstención correcta (fuera de base) no baja y la indebida no sube.
+  2. **Ganancia visible:** en las 54 preguntas con respuesta, son más las que mejoran la correctitud que las que empeoran. **Si empata en todo, no se adopta:** sumaría costo y latencia sin una mejora que se vea en la respuesta (L4 › *Que el orden cambie no significa que mejore*).
+  3. **Latencia:** el re-ranking suma como máximo 1,0 s en p95 (el mismo límite de la entrada anterior). La latencia de generación de las dos configuraciones se informa aparte.
+     - **Corregido antes de la corrida real:** el primer borrador comparaba el p95 de la latencia total (re-ranking + generación). La prueba de humo (2 preguntas, `pruebas/humo_k3/`) mostró que Gemini tarda 3,8 s en una llamada y 6,5 s en otra con la misma pregunta: esa comparación mediría el ruido del generador, no el re-ranker. Se cambió antes de ver cualquier resultado de la corrida real.
+  4. **Costo:** el neto (re-ranker − ahorro de generación) suma como máximo USD 10 por mes con 30.000 consultas.
+- **Costo operativo, fuera del criterio:** cada consulta pasa a hacer 2 pedidos a Voyage en lugar de 1. Sin medio de pago, el límite es de 3 pedidos por minuto, así que la capacidad de consultas se reduce a la mitad. Con 1.000 consultas por día, igual hace falta el nivel pago.
+- **Hipótesis:**
+  - **H1:** en el golden, correctitud y faithfulness empatan, porque los 3 chunks ya traen toda la evidencia (recall@3 1,000).
+  - **H2:** en el set difícil, mejora D-16: con `base` no llega ninguna pieza de la evidencia.
+  - **H3:** la faithfulness empata o sube, porque hay menos chunks que distraen.
+  - **H4:** la abstención fuera de base no cambia (5/6; G-34 vuelve a dar el tope de viajes).
+  - **H5:** los tokens de prompt bajan unos 260 por consulta (de unos 1.370 a unos 1.110) y el costo de generación por consulta baja un 12 % aproximadamente.
+
+## 2026-12-18 · Fase 9: `rerank · k=3` en generación — resultados
+
+- **Corrida:** `evals/results/20261218_092019_rerank_k3/`. Son 60 preguntas × 2 configuraciones, sin errores. G-22 y D-18 tuvieron un corte de Gemini y se reintentaron.
+
+| Set · config | recall | correctitud | faithfulness | hechos clave | abstención indebida |
+|---|---|---|---|---|---|
+| golden · base (k=5) | 1,000 | 0,950 | 0,947 | 97,6 % | 0 |
+| golden · rerank3 | 1,000 | 0,950 | 0,981 | 97,6 % | 0 |
+| difícil · base (k=5) | 0,958 | 0,958 | 0,964 | 91,7 % | 1 (D-16) |
+| difícil · rerank3 | 1,000 | 0,979 | 0,972 | 97,2 % | 0 |
+
+- **Abstención fuera de base:** 6/6 en las dos configuraciones.
+- **Tokens de prompt:** 1.369 → 1.097 por consulta.
+- **USD por consulta:** generación 0,000619 → 0,000546 (−12 %), más 0,000130 de re-ranking. **Neto: +USD 1,72 por mes.**
+- **Re-ranking:** suma 0,66 s en p95. La generación p95 quedó en 7,85 s con `base` y 7,37 s con `rerank3`: es ruido de Gemini.
+- **Criterio escrito antes de generar: se cumplen las cuatro condiciones.**
+  - **No empeora:** ninguna comparación empeora y la abstención es igual o mejor.
+  - **Ganancia visible:** 1 pregunta mejora la correctitud contra 0 que empeoran.
+  - **Latencia:** +0,66 s en p95, dentro del límite de 1,0 s.
+  - **Costo:** +USD 1,72 por mes, dentro del límite de USD 10.
+- **Lectura a mano de los cambios:**
+  - **D-16 ("¿qué cosas hago en el portal?") es la única ganancia real.** `base` recibe 5 chunks de `it_manual` y se abstiene. `rerank3` recibe Finanzas y RR. HH., responde bien y cita los 3 chunks.
+  - **Los cambios de faithfulness son ruido de redacción** (G-28, G-29, G-30, D-12, D-14): las dos configuraciones citan el mismo chunk y el juez reacciona a cómo está escrita la respuesta. Por ejemplo, G-28 vuelve a repetir la situación del empleado (efecto conservador del juez, fase 6). No se atribuyen al re-ranker.
+- **El margen es el mínimo posible:** la condición se cumple por una pregunta, y esa pregunta la escribió Claude para el set difícil. Lo que se gana es robustez ante preguntas vagas, no una mejora medible en el golden.
+- **Hipótesis:**
+  - **H1 se cumple:** la correctitud del golden empata (Δ 0).
+  - **H2 se cumple:** mejora D-16.
+  - **H3 se cumple, pero no por el motivo previsto:** la faithfulness sube por diferencias de redacción, no porque haya menos chunks que distraen.
+  - **H4 no se cumple:** las dos configuraciones dan 6/6, porque G-34 se abstuvo bien esta vez. En la fase 6 había dado 5/6 con la misma configuración: es variación del generador entre corridas.
+  - **H5 se cumple:** son 272 tokens menos y el costo de generación baja un 12 %.
+
+## 2026-12-18 · Fase 9: se adopta `rerank · k=3` (con el OK del usuario) — integración
+
+- **Decisión del usuario:** integrar el re-ranker con k=3 al pipeline, con el margen fino a la vista (entrada anterior).
+- **Configuración de producción:** `seccion · rerank · k=3`. Son los 20 candidatos vectoriales, reordenados por rerank-2.5 y cortados después (L4).
+  - `config.DEFAULT_MODE = "rerank"` y `config.TOP_K = 3`.
+  - Los modos `vector`, `bm25` e `hybrid` siguen disponibles con k=5 (`TOP_K_SIN_RERANK`).
+  - El k por defecto depende del modo (`config.top_k_de`); `--top-k` lo sigue pisando.
+- **Si el re-ranker no responde** (cuota, caída o credencial), la consulta sigue con el orden vectorial y k=5. Esa es la configuración medida en las fases 5 y 6: un re-ranker caído empeora el orden, pero no deja al empleado sin respuesta.
+  - El log registra solo el tipo de error, sin la pregunta (amenaza D).
+  - La línea de métricas lo marca con `rerank.respaldo`.
+- **Métricas:** `data/metrics.jsonl` suma el bloque `rerank` (modelo, tokens, respaldo) y `cost_usd.rerank`, y el total lo incluye. `top_k` pasa a ser el k que se usó de verdad. Sigue sin texto ni ids de chunks.
+- **Flujo de datos:** la pregunta y los chunks candidatos van a Voyage, que ya recibía la pregunta (embedding) y los chunks (ingesta). No se suma ningún destinatario.
+- **El `score` del contrato** pasa a ser el puntaje del re-ranker. Solo ordena, no es una probabilidad (L4).
+- **Grilla de la fase 5:** `evals/runner.py` sigue comparando los tres buscadores (`MODOS`); el re-ranker se mide en los evals de la fase 9.
+- **Resultados que quedan medidos con la configuración anterior (`vector · k=5`):**
+  - la generación de la fase 6;
+  - la seguridad de la fase 8.
+  - La corrida de esta fase compara las dos configuraciones con los mismos jueces y no ve regresiones. La suite de seguridad no se vuelve a correr: las compuertas de guardrails no dependen del retrieval, pero la superficie de los documentos envenenados (`env-*`) sí puede cambiar con otro orden. Queda anotado como límite.
+- **Pruebas:**
+  - `pruebas/prueba_rerank_pipeline.py`: 12 de 12. Cubre el modo por defecto real, el respaldo simulado con un `RateLimitError`, el modo `vector` explícito, la línea de métricas y el log sin la pregunta.
+  - Una consulta por la CLI con guardrails (D-16): responde bien, cita 3 chunks y el retrieval tarda 0,92 s.
+
 ## Pendientes de decisión
 
 - Ninguno abierto.
